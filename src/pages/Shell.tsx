@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { NavLink, Navigate, Route, Routes } from 'react-router-dom';
+import { NavLink, Navigate, Route, Routes, Link, useLocation } from 'react-router-dom';
 import { useAuth, shopUrl } from '../lib/auth';
 import { callAuthFn, supabase } from '../lib/supabase';
 import { addDays, dayStart } from '../lib/format';
@@ -17,7 +17,13 @@ export default function Shell() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [lineOn, setLineOn] = useState(false);
-  useEffect(() => { callAuthFn<{ connected: boolean }>('line-connect', { action: 'status' }).then((s) => setLineOn(s.connected)).catch(() => {}); }, []);
+  const [noAlert, setNoAlert] = useState(false);
+  const loc = useLocation();
+  useEffect(() => {
+    // re-check on every page change, so the reminder disappears right after the seller registers
+    callAuthFn<{ connected: boolean; notify_users?: unknown[] }>('line-connect', { action: 'status' })
+      .then((s) => { setLineOn(s.connected); setNoAlert(s.connected && !(s.notify_users?.length)); }).catch(() => {});
+  }, [loc.pathname]);
 
   const seen = useRef<Set<string> | null>(null);
   const reload = useCallback(async () => {
@@ -67,6 +73,11 @@ export default function Shell() {
         </div>
       </header>
       <main className="page">
+        {noAlert && loc.pathname !== '/shop' && (
+          <Link to="/shop" className="alert warn" style={{ textDecoration: 'none', color: 'inherit' }}>
+            <span>🔔</span><span className="grow"><b>ยังไม่มีใครรับแจ้งเตือนออเดอร์ทาง LINE</b><br /><span className="small">ออเดอร์ใหม่และสลิปใหม่จะไม่เด้งเข้า LINE จนกว่าจะเพิ่มคนรับ — แตะเพื่อตั้งค่า (ทำครั้งเดียว)</span></span><span aria-hidden>›</span>
+          </Link>
+        )}
         <Routes>
           <Route path="/" element={<Today st={st} />} />
           <Route path="/orders" element={<Orders st={st} />} />

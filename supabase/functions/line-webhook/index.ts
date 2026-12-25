@@ -4,7 +4,7 @@
 // - แม่ค้าพิมพ์ "รับแจ้งเตือน <รหัส>" → รับแจ้งเตือนออเดอร์ในแชทนี้
 // ข้อความอื่น ๆ ไม่ตอบ (ร้านคุยกับลูกค้าตามปกติ)
 import { adminClient, json } from '../_shared/common.ts';
-import { billFlex, lineApi, reply, shopFlex, text } from '../_shared/line.ts';
+import { billFlex, lineApi, reply, sellerMenuFlex, shopFlex, text } from '../_shared/line.ts';
 import { notifySeller } from '../_shared/notify.ts';
 
 Deno.serve(async (req) => {
@@ -49,9 +49,17 @@ Deno.serve(async (req) => {
           users.push({ id: uid, name: name || 'ไม่ทราบชื่อ' });
           await db.from('shop_line').update({ notify_users: users, reg_code: null }).eq('shop_id', shopId);
           l.notify_users = users;
-          await reply(l.token, ev.replyToken, [text(`✅ ${name || 'คุณ'} จะได้รับแจ้งเตือนออเดอร์ใหม่และสลิปใหม่ของร้าน ${shopName} ที่แชทนี้\n(ยกเลิกได้โดยพิมพ์ “ยกเลิกรับแจ้งเตือน”)`)]);
+          await reply(l.token, ev.replyToken, [text(`✅ ${name || 'คุณ'} จะได้รับแจ้งเตือนออเดอร์ใหม่และสลิปใหม่ของร้าน ${shopName} ที่แชทนี้\n\n💡 อยากเข้าหลังร้าน พิมพ์ “หลังร้าน” ในแชทนี้ได้ทุกเมื่อ\n(ยกเลิกแจ้งเตือนได้โดยพิมพ์ “ยกเลิกรับแจ้งเตือน”)`)]);
           continue;
         }
+        if (/^\s*(หลังร้าน|จัดการร้าน|ร้านของฉัน|เข้าระบบร้าน)\s*$/.test(msgText)) {
+          const isSeller = ((l.notify_users ?? []) as { id: string }[]).some((u) => u.id === uid);
+          if (!isSeller) { await reply(l.token, ev.replyToken, [text('คำสั่งนี้สำหรับเจ้าของร้านที่ลงทะเบียนรับแจ้งเตือนแล้ว\nเปิดเลขาแม่ค้า → เมนู “ร้านค้า” → “คนที่ได้รับแจ้งเตือนออเดอร์” กด “เพิ่ม” ก่อนนะคะ')]); continue; }
+          const { count } = await db.from('orders').select('id', { count: 'exact', head: true }).eq('shop_id', shopId).in('status', ['slip', 'paid']);
+          await reply(l.token, ev.replyToken, [sellerMenuFlex(shopName, count ?? 0)]);
+          continue;
+        }
+        if (/^\s*รับแจ้งเตือน\s*$/.test(msgText)) { await reply(l.token, ev.replyToken, [text('ต้องมีรหัสด้วยค่ะ เปิดเลขาแม่ค้า → เมนู “ร้านค้า” → กด “เพิ่ม” ตรงคนรับแจ้งเตือน แล้วกดปุ่มเขียว ระบบจะพิมพ์รหัสให้เอง')]); continue; }
         if (/^ยกเลิกรับแจ้งเตือน/.test(msgText.trim())) {
           const users = ((l.notify_users ?? []) as { id: string }[]).filter((u) => u.id !== uid);
           await db.from('shop_line').update({ notify_users: users }).eq('shop_id', shopId);

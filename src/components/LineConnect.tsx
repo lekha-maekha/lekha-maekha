@@ -74,6 +74,7 @@ export default function LineConnect() {
         <div><b>แจ้งลูกค้าในแชทอัตโนมัติ</b><p className="small muted">เมื่อร้านยืนยันรับเงิน / ส่งของ / ยกเลิก</p></div>
         <Switch checked={Boolean(st.push_customer)} label="แจ้งลูกค้าในแชทอัตโนมัติ" onChange={(v) => act('push_customer', { on: v }, 'กำลังบันทึก…', v ? 'เปิดแจ้งลูกค้าแล้ว' : 'ปิดแจ้งลูกค้าแล้ว')} />
       </div>
+      <p className="small" style={{ background: 'var(--surface-sunken)', borderRadius: 8, padding: '8px 12px' }}>💡 เข้าหลังร้านจาก LINE: คนที่รับแจ้งเตือนแล้ว พิมพ์ <b>“หลังร้าน”</b> ในแชท OA ของร้าน ระบบจะส่งปุ่มเปิดหน้าออเดอร์ให้</p>
       <p className="caption">ข้อความที่ระบบส่งเอง (แจ้งเตือน / บิล / แจ้งลูกค้า) นับรวมในโควต้าข้อความของ LINE OA ร้าน · การตอบกลับในแชทไม่นับ</p>
       <button className="btn btn-ghost btn-sm" style={{ color: 'var(--danger)', alignSelf: 'flex-start' }} onClick={async () => {
         if (await ask({ title: 'เลิกเชื่อม LINE OA?', text: 'ลูกค้าจะส่งสลิปในแชทไม่ได้ และคุณจะไม่ได้รับแจ้งเตือนใน LINE\nเชื่อมใหม่ได้ทุกเมื่อ', ok: 'เลิกเชื่อม', tone: 'danger' })) act('disconnect', {}, 'กำลังเลิกเชื่อม…', 'เลิกเชื่อม LINE OA แล้ว');

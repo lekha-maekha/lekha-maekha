@@ -129,3 +129,22 @@ export function shopFlex(shopName: string, slug: string, logo?: string | null): 
     },
   };
 }
+
+/** Seller's shortcut in their own OA chat ("หลังร้าน"): open the seller app. */
+export function sellerMenuFlex(shopName: string, waiting: number): Msg {
+  return {
+    type: 'flex', altText: `หลังร้าน ${shopName}`,
+    contents: {
+      type: 'bubble', size: 'kilo',
+      header: head('🏪 หลังร้าน', shopName),
+      body: { type: 'box', layout: 'vertical', spacing: 'sm', contents: [
+        { type: 'text', text: waiting > 0 ? `มีออเดอร์ที่ต้องทำ ${waiting} รายการ` : 'ไม่มีออเดอร์ค้าง', weight: 'bold', size: 'md', color: waiting > 0 ? ORANGE : GREEN },
+        { type: 'text', text: 'เปิดครั้งแรกต้องเข้าสู่ระบบ ครั้งต่อไปเข้าได้เลย', size: 'xs', color: MUTED, wrap: true },
+      ] },
+      footer: { type: 'box', layout: 'vertical', spacing: 'sm', contents: [
+        btn('ดูออเดอร์ / ตรวจสลิป', `${APP_URL}#/orders`),
+        btn('ยอดขายวันนี้', `${APP_URL}#/`, false),
+      ] },
+    },
+  };
+}

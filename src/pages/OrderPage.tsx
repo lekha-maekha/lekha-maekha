@@ -87,13 +87,13 @@ export default function OrderPage() {
             <p className="caption">หรือจ่ายเงินที่หน้านี้ก็ได้ ด้านล่าง</p>
           </div>
         )}
-        {o.in_line && pay && <div className="alert ok" role="status"><span>💬</span><span>ออเดอร์นี้อยู่ในแชท LINE ของร้านแล้ว ส่งรูปสลิปในแชทได้เลย</span></div>}
+        {o.in_line && o.status === 'pending' && <div className="alert ok" role="status"><span>💬</span><span>ออเดอร์นี้อยู่ในแชท LINE ของร้านแล้ว ส่งรูปสลิปในแชทได้เลย</span></div>}
 
         {needInfo && <ContactForm o={o} token={token} onSaved={load} />}
 
         {pay && !needInfo && (
           <div className="card stack center">
-            <h2>{o.status === 'slip' ? 'ยอดที่โอน' : 'สแกนจ่ายเงิน'}</h2>
+            <h2>{o.status === 'slip' ? 'ยอดที่โอนแล้ว' : 'สแกนจ่ายเงิน'}</h2>
             <div className="price" style={{ fontSize: 36, lineHeight: '48px', color: 'var(--primary-text)' }}>{baht(o.total)}</div>
             {o.status === 'pending' && qrText && <>
               <QrImg text={qrText} alt={`QR พร้อมเพย์ ${baht(o.total)}`} />
@@ -107,8 +107,12 @@ export default function OrderPage() {
                 <button className="btn btn-outline btn-sm" onClick={() => copyText(o.shop.bank_account!, 'คัดลอกเลขบัญชีแล้ว')}><Icon name="copy" size={18} />คัดลอกเลขบัญชี</button>
               </div>
             )}
-            <div className="alert warn" style={{ textAlign: 'left' }}><span>⚠️</span><span>{o.status === 'slip' ? 'ส่งสลิปผิดรูป? แนบใหม่ได้' : <><b>โอนแล้วอย่าลืมกลับมาแนบสลิป</b> ร้านจะได้ส่งของให้เร็วขึ้น</>}</span></div>
-            <button className={`btn btn-block btn-lg ${o.status === 'slip' ? 'btn-outline' : 'btn-primary'}`} onClick={() => fileRef.current?.click()}><Icon name="camera" />{o.status === 'slip' ? 'แนบสลิปใหม่' : 'แนบสลิปโอนเงิน'}</button>
+            {o.status === 'slip' ? (
+              <button className="btn btn-ghost btn-sm" style={{ alignSelf: 'center' }} onClick={() => fileRef.current?.click()}><Icon name="camera" size={18} />ส่งรูปผิดไป? กดแนบรูปใหม่แทน</button>
+            ) : <>
+              <div className="alert warn" style={{ textAlign: 'left' }}><span>⚠️</span><span><b>โอนแล้วอย่าลืมกลับมาแนบสลิป</b> ร้านจะได้ส่งของให้เร็วขึ้น</span></div>
+              <button className="btn btn-primary btn-block btn-lg" onClick={() => fileRef.current?.click()}><Icon name="camera" />แนบสลิปโอนเงิน</button>
+            </>}
             <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => { upload(e.target.files?.[0]); e.target.value = ''; }} />
           </div>
         )}
