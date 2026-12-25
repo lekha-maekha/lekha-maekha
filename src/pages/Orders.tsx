@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { orderUrl } from '../lib/auth';
-import { errText, supabase } from '../lib/supabase';
+import { callAuthFn, errText, supabase } from '../lib/supabase';
 import { STATUS_ICON, STATUS_LABEL, baht, fmtPhone, thDate } from '../lib/format';
 import type { Order, OrderStatus } from '../lib/types';
 import type { OrdersState } from './Shell';
 import { Icon, Sheet, Spinner, ask, copyText, toast, withBusy } from '../components/ui';
+import BillForm from '../components/BillForm';
 
 type Tab = 'todo' | 'pending' | 'shipped' | 'cancelled' | 'all';
 const TABS: [Tab, string][] = [['todo', 'ต้องทำ'], ['pending', 'รอโอน'], ['shipped', 'ส่งแล้ว'], ['cancelled', 'ยกเลิก'], ['all', 'ทั้งหมด']];
@@ -14,9 +15,10 @@ export default function Orders({ st }: { st: OrdersState }) {
   const [tab, setTab] = useState<Tab>('todo');
   const [q, setQ] = useState('');
   const [open, setOpen] = useState<Order | null>(null);
+  const [bill, setBill] = useState(false);
   const list = useMemo(() => {
     const s = q.trim().toLowerCase().replace(/[-\s]/g, '');
-    return st.orders.filter((o) => inTab(o, tab)).filter((o) => !s || o.customer_name.toLowerCase().includes(s) || o.phone.includes(s) || String(o.no) === s.replace('#', ''));
+    return st.orders.filter((o) => inTab(o, tab)).filter((o) => !s || o.customer_name.toLowerCase().includes(s) || (o.phone ?? '').includes(s) || String(o.no) === s.replace('#', ''));
   }, [st.orders, tab, q]);
 
   useEffect(() => { if (open) { const fresh = st.orders.find((o) => o.id === open.id); if (fresh && fresh !== open) setOpen(fresh); } }, [st.orders]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -24,7 +26,7 @@ export default function Orders({ st }: { st: OrdersState }) {
 
   return (
     <div className="stack">
-      <h1>ออเดอร์</h1>
+      <div className="between"><h1>ออเดอร์</h1><button className="btn btn-primary btn-sm" onClick={() => setBill(true)}><Icon name="plus" size={20} />เปิดบิล</button></div>
       <div className="chips" role="tablist">
         {TABS.map(([k, l]) => {
           const n = st.orders.filter((o) => inTab(o, k)).length;
@@ -38,7 +40,7 @@ export default function Orders({ st }: { st: OrdersState }) {
       ) : list.map((o) => (
         <button key={o.id} className="card card-tap" style={{ textAlign: 'left', width: '100%' }} onClick={() => setOpen(o)}>
           <div className="between">
-            <span style={{ fontWeight: 600 }}>#{o.no} · {o.customer_name}</span>
+            <span style={{ fontWeight: 600 }}>#{o.no} · {o.customer_name}{o.line_user_id && <span title="ลูกค้าใน LINE" style={{ color: '#06c755' }}> 💬</span>}</span>
             <span className="price">{baht(o.total)}</span>
           </div>
           <div className="small muted" style={{ marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
@@ -50,12 +52,13 @@ export default function Orders({ st }: { st: OrdersState }) {
           </div>
         </button>
       ))}
-      {open && <OrderDetail o={open} onClose={() => setOpen(null)} onChanged={(x) => { st.patch(x); setOpen(x); }} />}
+      {open && <OrderDetail o={open} lineOn={st.lineOn} onClose={() => setOpen(null)} onChanged={(x) => { st.patch(x); setOpen(x); }} />}
+      {bill && <BillForm lineOn={st.lineOn} onClose={() => setBill(false)} onDone={() => { setBill(false); setTab('pending'); st.reload(); }} />}
     </div>
   );
 }
 
-function OrderDetail({ o, onClose, onChanged }: { o: Order; onClose: () => void; onChanged: (o: Order) => void }) {
+function OrderDetail({ o, lineOn, onClose, onChanged }: { o: Order; lineOn: boolean; onClose: () => void; onChanged: (o: Order) => void }) {
   const [slipUrl, setSlipUrl] = useState<string | null>(null);
   const [tracking, setTracking] = useState(o.tracking ?? '');
 
@@ -73,7 +76,13 @@ function OrderDetail({ o, onClose, onChanged }: { o: Order; onClose: () => void;
       });
       onChanged(out);
       toast(done);
+      // tell the customer in the shop's LINE chat (only when the order came from LINE)
+      if (out.line_user_id && status !== 'pending') callAuthFn('line-notify', { kind: 'status', order_id: out.id }).catch((e) => toast(errText(e), true));
     } catch (e) { toast(errText(e), true); }
+  }
+  async function resendBill() {
+    try { await withBusy('กำลังส่งบิลเข้าแชท…', () => callAuthFn('line-notify', { kind: 'bill', order_id: o.id })); toast('ส่งบิลเข้าแชทลูกค้าแล้ว'); }
+    catch (e) { toast(errText(e), true); }
   }
 
   const link = orderUrl(o.id, o.token);
@@ -128,7 +137,8 @@ function OrderDetail({ o, onClose, onChanged }: { o: Order; onClose: () => void;
 
         <div className="card stack-sm">
           <h3>ลูกค้า</h3>
-          <p><b>{o.customer_name}</b> · <a href={`tel:${o.phone}`}>{fmtPhone(o.phone)}</a></p>
+          <p><b>{o.customer_name}</b>{o.phone ? <> · <a href={`tel:${o.phone}`}>{fmtPhone(o.phone)}</a></> : <span className="muted"> · ยังไม่มีเบอร์ (ลูกค้ากรอกเองในลิงก์บิล)</span>}</p>
+          {o.line_user_id && <p className="small" style={{ color: '#06a347', fontWeight: 600 }}>💬 ลูกค้าคุยกับร้านทาง LINE{o.source === 'bill' ? ' · ร้านเปิดบิลให้' : ''}</p>}
           <p className="small">{o.delivery === 'ship' ? '🚚 ส่งพัสดุ' : '🏪 มารับเองที่ร้าน'}</p>
           {o.address && <p className="small" style={{ whiteSpace: 'pre-line' }}>{o.address}</p>}
           {o.note && <p className="small muted">หมายเหตุ: {o.note}</p>}
@@ -136,6 +146,9 @@ function OrderDetail({ o, onClose, onChanged }: { o: Order; onClose: () => void;
           {o.address && <button className="btn btn-outline btn-sm" onClick={() => copyText(`${o.customer_name} ${fmtPhone(o.phone)}\n${o.address}`, 'คัดลอกชื่อ-ที่อยู่แล้ว')}><Icon name="copy" size={18} />คัดลอกชื่อ-ที่อยู่ (ไว้เขียนหน้ากล่อง)</button>}
         </div>
 
+        {lineOn && o.line_user_id && (o.status === 'pending' || o.status === 'slip') && (
+          <button className="btn btn-block" style={{ background: '#06c755', color: '#fff' }} onClick={resendBill}><Icon name="share" size={20} />ส่งบิลเข้าแชทลูกค้าอีกครั้ง</button>
+        )}
         {o.status !== 'cancelled' && (
           <button className="btn btn-outline btn-block" onClick={() => copyText(msg, 'คัดลอกข้อความแล้ว วางในแชทลูกค้าได้เลย')}><Icon name="copy" size={20} />คัดลอกข้อความส่งให้ลูกค้า</button>
         )}

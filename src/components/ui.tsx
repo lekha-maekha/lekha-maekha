@@ -115,10 +115,10 @@ export async function qrDataUrl(text: string) { return QRCode.toDataURL(text, { 
 
 /* ---------- copy ---------- */
 export async function copyText(text: string, done = 'คัดลอกแล้ว') {
-  try { await navigator.clipboard.writeText(text); toast(done); }
+  try { await navigator.clipboard.writeText(text); if (done) toast(done); }
   catch {
     const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select();
-    try { document.execCommand('copy'); toast(done); } catch { toast('คัดลอกไม่ได้ กดค้างที่ข้อความเพื่อคัดลอกเอง', true); }
+    try { document.execCommand('copy'); if (done) toast(done); } catch { toast('คัดลอกไม่ได้ กดค้างที่ข้อความเพื่อคัดลอกเอง', true); }
     ta.remove();
   }
 }

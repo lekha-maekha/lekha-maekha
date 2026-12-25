@@ -27,3 +27,21 @@ export async function callFn<T = unknown>(name: string, body: unknown): Promise<
   if (!res.ok || out.error) throw new Error(out.error || 'ทำรายการไม่สำเร็จ ลองใหม่อีกครั้ง');
   return out as T;
 }
+
+/** Call an Edge Function as the signed-in seller. */
+export async function callAuthFn<T = unknown>(name: string, body: unknown): Promise<T> {
+  const token = (await supabase.auth.getSession()).data.session?.access_token ?? KEY;
+  const res = await fetch(`${SUPABASE_URL}/functions/v1/${name}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', apikey: KEY, Authorization: `Bearer ${token}` },
+    body: JSON.stringify(body),
+  }).catch(() => { throw new Error('เชื่อมต่ออินเทอร์เน็ตไม่ได้ ลองใหม่อีกครั้ง'); });
+  const out = await res.json().catch(() => ({}));
+  if (!res.ok || out.error) throw new Error(out.error || 'ทำรายการไม่สำเร็จ ลองใหม่อีกครั้ง');
+  return out as T;
+}
+
+/** Open the shop's LINE OA chat with a message typed in (the customer only taps Send). */
+export function oaMessageUrl(basicId: string, message: string) {
+  return `https://line.me/R/oaMessage/${encodeURIComponent(basicId)}/?${encodeURIComponent(message)}`;
+}

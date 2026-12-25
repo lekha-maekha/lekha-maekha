@@ -5,6 +5,7 @@ import { digits, phoneOk } from '../lib/format';
 import { shrinkImage } from '../lib/image';
 import type { Shop } from '../lib/types';
 import ShareShop, { LineGuide } from '../components/ShareShop';
+import LineConnect from '../components/LineConnect';
 import { Icon, Switch, ask, toast, withBusy } from '../components/ui';
 
 export default function ShopSettings() {
@@ -65,6 +66,7 @@ export default function ShopSettings() {
         <Switch checked={f.open} label="เปิดรับออเดอร์" onChange={(v) => { set('open', v); save({ open: v }); }} />
       </div>
 
+      <LineConnect />
       <ShareShop shop={shop} />
       <LineGuide />
 

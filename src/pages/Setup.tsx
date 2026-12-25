@@ -125,6 +125,7 @@ export default function Setup() {
         <div className="stack">
           <div className="alert ok" role="status"><span>✓</span><span><b>ร้านพร้อมขายแล้ว!</b> ส่งลิงก์ร้านให้ลูกค้า หรือใส่ในเมนู LINE OA ของร้าน</span></div>
           <ShareShop shop={shop} showGuide />
+          <div className="alert info"><span>💬</span><span>อยากให้ลูกค้าได้บิลและส่งสลิปในแชท LINE? กด <b>เชื่อม LINE OA</b> ได้ที่เมนู “ร้านค้า”</span></div>
           <button className="btn btn-primary btn-block btn-lg" onClick={() => setSetup(false)}>ไปหน้าร้านของฉัน ›</button>
         </div>
       )}

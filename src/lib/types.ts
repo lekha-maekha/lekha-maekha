@@ -11,9 +11,15 @@ export interface Product {
 export interface OrderItem { product_id: string; name: string; price: number; qty: number; amount: number }
 export type OrderStatus = 'pending' | 'slip' | 'paid' | 'shipped' | 'cancelled';
 export interface Order {
-  id: string; no: number; token: string; customer_name: string; phone: string; address: string | null;
+  id: string; no: number; token: string; customer_name: string; phone: string | null; address: string | null;
   delivery: 'ship' | 'pickup'; note: string | null; items: OrderItem[]; subtotal: number; ship_fee: number;
   total: number; status: OrderStatus; slip_path: string | null; slip_at: string | null; tracking: string | null;
   paid_at: string | null; shipped_at: string | null; created_at: string;
+  line_user_id: string | null; source: 'web' | 'bill'; confirm_code: string;
 }
-export interface PublicShop extends Shop { products: Product[] }
+export interface LineUser { user_id: string; display_name: string | null; picture_url: string | null; last_text: string | null; last_seen_at: string }
+export interface LineStatus {
+  connected: boolean; bot_name?: string; basic_id?: string; picture_url?: string; push_customer?: boolean;
+  notify_users?: { id: string; name: string }[]; reg_code?: string | null; hook?: { ours: boolean; active: boolean };
+}
+export interface PublicShop extends Shop { products: Product[]; line_basic_id: string | null }

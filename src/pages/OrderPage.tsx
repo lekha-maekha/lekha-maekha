@@ -1,17 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { callFn, errText, supabase } from '../lib/supabase';
-import { baht, fmtPhone, thDate } from '../lib/format';
+import { callFn, errText, oaMessageUrl, supabase } from '../lib/supabase';
+import { baht, digits, fmtPhone, phoneOk, thDate } from '../lib/format';
 import { promptPayPayload } from '../lib/promptpay';
 import { blobToBase64, shrinkImage } from '../lib/image';
 import type { OrderItem, OrderStatus } from '../lib/types';
 import { Icon, QrImg, Spinner, copyText, qrDataUrl, toast, withBusy } from '../components/ui';
 
 interface PubOrder {
-  id: string; no: number; status: OrderStatus; customer_name: string; phone: string; address: string | null;
+  id: string; no: number; status: OrderStatus; customer_name: string; phone: string | null; address: string | null;
+  source: 'web' | 'bill'; confirm_code: string; in_line: boolean;
   delivery: 'ship' | 'pickup'; note: string | null; items: OrderItem[]; subtotal: number; ship_fee: number; total: number;
   tracking: string | null; has_slip: boolean; created_at: string;
-  shop: { name: string; slug: string; phone: string | null; logo_url: string | null; promptpay: string | null; bank_name: string | null; bank_account: string | null; bank_account_name: string | null };
+  shop: { name: string; slug: string; phone: string | null; logo_url: string | null; promptpay: string | null; bank_name: string | null; bank_account: string | null; bank_account_name: string | null; line_basic_id: string | null };
 }
 
 const STEPS: [OrderStatus[], string][] = [[['pending', 'slip', 'paid', 'shipped'], 'สั่งแล้ว'], [['slip', 'paid', 'shipped'], 'แนบสลิป'], [['paid', 'shipped'], 'ร้านรับเงิน'], [['shipped'], 'ส่งแล้ว']];
@@ -48,6 +49,9 @@ export default function OrderPage() {
   if (o === null) return <div className="page"><div className="empty"><div className="ico">🔍</div><h2>ไม่พบออเดอร์นี้</h2><p style={{ marginTop: 8 }}>ลิงก์อาจไม่ครบ ลองกดลิงก์จากร้านอีกครั้ง</p></div></div>;
 
   const pay = o.status === 'pending' || o.status === 'slip';
+  const needInfo = pay && (!o.phone || (o.delivery === 'ship' && !o.address));
+  const toChat = o.shop.line_basic_id && !o.in_line && pay
+    ? oaMessageUrl(o.shop.line_basic_id, `ยืนยันออเดอร์ #${o.no} (รหัส ${o.confirm_code})\nยอด ${baht(o.total)}`) : '';
   const qrText = o.shop.promptpay ? promptPayPayload(o.shop.promptpay, Number(o.total)) : '';
   async function saveQr() {
     const a = document.createElement('a');
@@ -75,7 +79,19 @@ export default function OrderPage() {
         {o.status === 'shipped' && <div className="alert ok" role="status"><span>🎉</span><span><b>{o.delivery === 'ship' ? 'ร้านส่งของแล้ว' : 'รับของเรียบร้อย'}</b>{o.tracking && <> · เลขพัสดุ <b>{o.tracking}</b></>}</span></div>}
         {o.status === 'shipped' && o.tracking && <button className="btn btn-outline btn-block" onClick={() => copyText(o.tracking!, 'คัดลอกเลขพัสดุแล้ว')}><Icon name="copy" size={20} />คัดลอกเลขพัสดุ</button>}
 
-        {pay && (
+        {toChat && (
+          <div className="card stack center" style={{ borderColor: '#06c755', borderWidth: 2 }}>
+            <h3>💬 รับบิลและส่งสลิปในแชท LINE ของร้าน</h3>
+            <p className="small muted">กดปุ่ม แล้วกด “ส่ง” ในแชท ร้านจะส่งบิลกับปุ่มจ่ายเงินให้ และคุณส่งรูปสลิปในแชทได้เลย</p>
+            <a className="btn btn-block btn-lg" style={{ background: '#06c755', color: '#fff' }} href={toChat}>ส่งออเดอร์เข้าแชท LINE ร้าน</a>
+            <p className="caption">หรือจ่ายเงินที่หน้านี้ก็ได้ ด้านล่าง</p>
+          </div>
+        )}
+        {o.in_line && pay && <div className="alert ok" role="status"><span>💬</span><span>ออเดอร์นี้อยู่ในแชท LINE ของร้านแล้ว ส่งรูปสลิปในแชทได้เลย</span></div>}
+
+        {needInfo && <ContactForm o={o} token={token} onSaved={load} />}
+
+        {pay && !needInfo && (
           <div className="card stack center">
             <h2>{o.status === 'slip' ? 'ยอดที่โอน' : 'สแกนจ่ายเงิน'}</h2>
             <div className="price" style={{ fontSize: 36, lineHeight: '48px', color: 'var(--primary-text)' }}>{baht(o.total)}</div>
@@ -106,7 +122,7 @@ export default function OrderPage() {
           </div>
         </div>
         <div className="card stack-sm small">
-          <p><b>{o.customer_name}</b> · {fmtPhone(o.phone)}</p>
+          <p><b>{o.customer_name}</b>{o.phone ? ` · ${fmtPhone(o.phone)}` : ''}</p>
           <p>{o.delivery === 'ship' ? '🚚 ส่งพัสดุ' : '🏪 มารับเองที่ร้าน'}</p>
           {o.address && <p style={{ whiteSpace: 'pre-line' }}>{o.address}</p>}
           {o.note && <p className="muted">ฝากถึงร้าน: {o.note}</p>}
@@ -118,5 +134,36 @@ export default function OrderPage() {
         <p className="caption center">เก็บลิงก์นี้ไว้ดูสถานะออเดอร์ได้ตลอด</p>
       </main>
     </>
+  );
+}
+
+function ContactForm({ o, token, onSaved }: { o: PubOrder; token: string; onSaved: () => void }) {
+  const saved = JSON.parse(localStorage.getItem('lekha-cust') || '{}') as { name?: string; phone?: string; address?: string };
+  const [name, setName] = useState(o.customer_name && o.customer_name !== 'ลูกค้า' ? o.customer_name : saved.name ?? '');
+  const [phone, setPhone] = useState(o.phone ?? saved.phone ?? '');
+  const [addr, setAddr] = useState(o.address ?? saved.address ?? '');
+  const [tried, setTried] = useState(false);
+  const errs = { name: !name.trim(), phone: !phoneOk(phone), addr: o.delivery === 'ship' && addr.trim().length < 10 };
+  async function save() {
+    setTried(true);
+    if (errs.name || errs.phone || errs.addr) return toast('กรอกข้อมูลให้ครบก่อน ดูช่องสีแดง', true);
+    try {
+      await withBusy('กำลังบันทึก…', async () => {
+        const { error } = await supabase.rpc('update_order_contact', { p_id: o.id, p_token: token, p_name: name.trim(), p_phone: digits(phone), p_address: addr.trim() || null });
+        if (error) throw error;
+      });
+      localStorage.setItem('lekha-cust', JSON.stringify({ name: name.trim(), phone: digits(phone), address: addr.trim() }));
+      toast('บันทึกแล้ว สแกน QR จ่ายเงินได้เลย');
+      onSaved();
+    } catch (e) { toast(errText(e), true); }
+  }
+  return (
+    <div className="card stack">
+      <h2>ขั้นที่ 1: กรอกข้อมูลผู้รับ</h2>
+      <label className="field"><span className="label">ชื่อผู้รับ</span><input className={`input ${tried && errs.name ? 'bad' : ''}`} autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} />{tried && errs.name && <div className="err">กรอกชื่อ</div>}</label>
+      <label className="field"><span className="label">เบอร์โทร</span><input className={`input ${tried && errs.phone ? 'bad' : ''}`} type="tel" inputMode="numeric" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />{tried && errs.phone && <div className="err">เบอร์โทรต้องเป็นตัวเลข 9–10 หลัก</div>}</label>
+      {o.delivery === 'ship' && <label className="field"><span className="label">ที่อยู่จัดส่ง</span><textarea className={`textarea ${tried && errs.addr ? 'bad' : ''}`} autoComplete="street-address" placeholder="บ้านเลขที่ ซอย ถนน ตำบล อำเภอ จังหวัด รหัสไปรษณีย์" value={addr} onChange={(e) => setAddr(e.target.value)} />{tried && errs.addr && <div className="err">กรอกที่อยู่ให้ครบ</div>}</label>}
+      <button className="btn btn-primary btn-block btn-lg" onClick={save}>บันทึก แล้วไปจ่ายเงิน ›</button>
+    </div>
   );
 }

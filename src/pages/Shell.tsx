@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { NavLink, Navigate, Route, Routes } from 'react-router-dom';
 import { useAuth, shopUrl } from '../lib/auth';
-import { supabase } from '../lib/supabase';
+import { callAuthFn, supabase } from '../lib/supabase';
 import { addDays, dayStart } from '../lib/format';
 import type { Order } from '../lib/types';
 import { Icon, toast } from '../components/ui';
@@ -10,12 +10,14 @@ import Orders from './Orders';
 import Products from './Products';
 import ShopSettings from './ShopSettings';
 
-export interface OrdersState { orders: Order[]; loaded: boolean; reload: () => Promise<void>; patch: (o: Order) => void }
+export interface OrdersState { orders: Order[]; loaded: boolean; reload: () => Promise<void>; patch: (o: Order) => void; lineOn: boolean }
 
 export default function Shell() {
   const { shop } = useAuth();
   const [orders, setOrders] = useState<Order[]>([]);
   const [loaded, setLoaded] = useState(false);
+  const [lineOn, setLineOn] = useState(false);
+  useEffect(() => { callAuthFn<{ connected: boolean }>('line-connect', { action: 'status' }).then((s) => setLineOn(s.connected)).catch(() => {}); }, []);
 
   const seen = useRef<Set<string> | null>(null);
   const reload = useCallback(async () => {
@@ -50,7 +52,7 @@ export default function Shell() {
   useEffect(() => { document.title = todo0 ? `(${todo0}) เลขาแม่ค้า` : 'เลขาแม่ค้า'; }, [todo0]);
   if (!shop) return null;
   const todo = orders.filter((o) => o.status === 'slip' || o.status === 'paid').length;
-  const st: OrdersState = { orders, loaded, reload, patch };
+  const st: OrdersState = { orders, loaded, reload, patch, lineOn };
 
   return (
     <>

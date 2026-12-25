@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { errText, supabase } from '../lib/supabase';
+import { callFn, errText, supabase } from '../lib/supabase';
 import { baht, digits, fmtPhone, phoneOk } from '../lib/format';
 import type { PublicShop } from '../lib/types';
 import { Icon, Sheet, Spinner, toast, withBusy } from '../components/ui';
@@ -134,6 +134,7 @@ function Checkout({ shop, lines, subtotal, onClose, onDone, setQty }: {
         if (error) throw error;
         return data as { id: string; token: string; no: number; total: number };
       });
+      callFn('line-notify', { kind: 'new', id: out.id, token: out.token }).catch(() => {});
       localStorage.setItem('lekha-cust', JSON.stringify({ name: c.name.trim(), phone: digits(c.phone), address: c.address.trim() }));
       onDone({ ...out, at: new Date().toISOString() });
     } catch (e) { toast(errText(e), true); } finally { setBusy(false); }
