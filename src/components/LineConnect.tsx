@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { callAuthFn, errText, oaMessageUrl } from '../lib/supabase';
 import type { LineStatus } from '../lib/types';
-import { Icon, Sheet, Spinner, Switch, ask, toast, withBusy } from './ui';
+import { Icon, Sheet, Spinner, Switch, ask, copyText, toast, withBusy } from './ui';
 
 /** "ขายผ่าน LINE OA ของร้าน" card: connect the shop's own OA once, choose who gets alerts. */
 export default function LineConnect() {
@@ -137,9 +137,10 @@ function NotifySheet({ st, onClose, reload, newCode }: { st: LineStatus; onClose
         {!code ? <Spinner text="กำลังขอรหัส…" /> : (
           <>
             <a className="btn btn-block btn-lg" style={{ background: '#06c755', color: '#fff' }} href={oaMessageUrl(st.basic_id ?? '', msg)} target="_blank" rel="noreferrer">เปิดแชทร้านใน LINE แล้วกดส่ง</a>
-            <div className="card flat center" style={{ background: 'var(--surface-sunken)', borderColor: 'transparent' }}>
-              <p className="small muted">หรือพิมพ์ข้อความนี้ในแชทกับ {st.basic_id} เอง</p>
+            <div className="card flat center stack-sm" style={{ background: 'var(--surface-sunken)', borderColor: 'transparent' }}>
+              <p className="small muted">ปุ่มเขียวเปิดไม่ได้ (เช่น LINE บนคอมพิวเตอร์)? คัดลอกข้อความนี้ไปวางในแชทกับ {st.basic_id} แล้วกดส่ง</p>
               <p className="price" style={{ fontSize: 24, marginTop: 4 }}>{msg}</p>
+              <button className="btn btn-primary btn-block" onClick={() => copyText(msg, 'คัดลอกแล้ว ไปวางในแชท LINE ร้านแล้วกดส่งได้เลย')}><Icon name="copy" size={20} />คัดลอกข้อความ</button>
               <p className="caption">รหัสใช้ได้ 15 นาที</p>
             </div>
           </>
