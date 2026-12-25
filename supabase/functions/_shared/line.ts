@@ -1,0 +1,115 @@
+// LINE Messaging API helpers + the Flex cards that เลขาแม่ค้า sends from the shop's own OA.
+export type Msg = Record<string, unknown>;
+export const APP_URL = Deno.env.get('PUBLIC_APP_URL') ?? 'https://lekha-maekha.github.io/lekha-maekha/';
+export const orderLink = (id: string, token: string) => `${APP_URL}#/o/${id}/${token}`;
+
+export async function lineApi(token: string, path: string, method = 'GET', body?: unknown) {
+  const host = path.startsWith('/v2/bot/message/') && path.endsWith('/content') ? 'https://api-data.line.me' : 'https://api.line.me';
+  const res = await fetch(host + path, {
+    method,
+    headers: { Authorization: `Bearer ${token}`, ...(body ? { 'Content-Type': 'application/json' } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  return res;
+}
+export async function reply(token: string, replyToken: string, messages: Msg[]) {
+  if (!replyToken) return false;
+  const r = await lineApi(token, '/v2/bot/message/reply', 'POST', { replyToken, messages: messages.slice(0, 5) });
+  return r.ok;
+}
+export async function push(token: string, to: string, messages: Msg[]) {
+  const r = await lineApi(token, '/v2/bot/message/push', 'POST', { to, messages: messages.slice(0, 5) });
+  return r.ok ? '' : `${r.status} ${(await r.text()).slice(0, 160)}`;
+}
+export const text = (t: string): Msg => ({ type: 'text', text: t.slice(0, 4900) });
+
+const nf = new Intl.NumberFormat('th-TH', { maximumFractionDigits: 2 });
+export const baht = (n: number | string) => `฿${nf.format(Number(n))}`;
+const BLUE = '#1f4fcc', INK = '#151920', MUTED = '#535b69', GREEN = '#166a35', ORANGE = '#c2470a';
+
+interface OrderLike {
+  id: string; token: string; no: number; items: { name: string; qty: number; amount: number }[];
+  subtotal: number; ship_fee: number; total: number; delivery: string; customer_name: string;
+  phone?: string | null; address?: string | null; tracking?: string | null; status?: string; note?: string | null;
+}
+const row = (l: string, r: string, opt: { bold?: boolean; color?: string } = {}): Msg => ({
+  type: 'box', layout: 'horizontal', contents: [
+    { type: 'text', text: l, size: 'sm', color: opt.color ?? INK, flex: 5, wrap: true, weight: opt.bold ? 'bold' : 'regular' },
+    { type: 'text', text: r, size: 'sm', color: opt.color ?? INK, flex: 3, align: 'end', weight: opt.bold ? 'bold' : 'regular' },
+  ],
+});
+const head = (title: string, sub: string, color = BLUE): Msg => ({
+  type: 'box', layout: 'vertical', backgroundColor: color, paddingAll: '16px', contents: [
+    { type: 'text', text: title, color: '#ffffff', weight: 'bold', size: 'lg', wrap: true },
+    { type: 'text', text: sub, color: '#ffffffcc', size: 'xs', margin: 'xs', wrap: true },
+  ],
+});
+const btn = (label: string, uri: string, primary = true): Msg => ({
+  type: 'button', style: primary ? 'primary' : 'secondary', color: primary ? BLUE : undefined, height: 'sm',
+  action: { type: 'uri', label: label.slice(0, 40), uri },
+});
+function itemsBox(o: OrderLike): Msg[] {
+  const rows: Msg[] = o.items.slice(0, 12).map((i) => row(`${i.name} ×${i.qty}`, baht(i.amount)));
+  if (o.items.length > 12) rows.push({ type: 'text', text: `และอีก ${o.items.length - 12} รายการ`, size: 'xs', color: MUTED });
+  if (Number(o.ship_fee) > 0) rows.push(row('ค่าส่ง', baht(o.ship_fee), { color: MUTED }));
+  rows.push({ type: 'separator', margin: 'md' });
+  rows.push({ ...row('ยอดที่ต้องชำระ', baht(o.total), { bold: true }), margin: 'md' } as Msg);
+  return rows;
+}
+
+/** Bill sent to the customer in the shop's chat: items, total, pay button, "send the slip here". */
+export function billFlex(o: OrderLike, shopName: string): Msg {
+  const url = orderLink(o.id, o.token);
+  const needInfo = !o.phone || (o.delivery === 'ship' && !o.address);
+  return {
+    type: 'flex', altText: `บิลออเดอร์ #${o.no} จาก ${shopName} ยอด ${baht(o.total)}`,
+    contents: {
+      type: 'bubble', size: 'kilo',
+      header: head(`🧾 บิลออเดอร์ #${o.no}`, shopName),
+      body: { type: 'box', layout: 'vertical', spacing: 'sm', contents: [
+        ...itemsBox(o),
+        { type: 'box', layout: 'vertical', margin: 'lg', backgroundColor: '#eef4ff', cornerRadius: '8px', paddingAll: '10px', contents: [
+          { type: 'text', text: needInfo ? '1) กดปุ่มด้านล่าง กรอกชื่อ เบอร์ ที่อยู่\n2) สแกน QR จ่ายเงิน\n3) ส่งรูปสลิปในแชทนี้ได้เลย' : '1) กดปุ่มด้านล่างเพื่อสแกน QR จ่ายเงิน\n2) ส่งรูปสลิปในแชทนี้ได้เลย', size: 'xs', color: BLUE, wrap: true },
+        ] },
+      ] },
+      footer: { type: 'box', layout: 'vertical', spacing: 'sm', contents: [btn(needInfo ? 'กรอกที่อยู่ & จ่ายเงิน' : 'สแกน QR จ่ายเงิน', url)] },
+    },
+  };
+}
+
+/** Status update to the customer (paid / shipped / cancelled). */
+export function statusFlex(o: OrderLike, shopName: string): Msg | null {
+  const url = orderLink(o.id, o.token);
+  if (o.status === 'paid') return {
+    type: 'flex', altText: `✅ ${shopName} ได้รับเงินออเดอร์ #${o.no} แล้ว`,
+    contents: { type: 'bubble', size: 'kilo', header: head('✅ ได้รับเงินแล้ว', `ออเดอร์ #${o.no} · ${shopName}`, GREEN),
+      body: { type: 'box', layout: 'vertical', contents: [{ type: 'text', text: `ยอด ${baht(o.total)} · ร้านกำลังเตรียม${o.delivery === 'ship' ? 'ส่งของ' : 'ของให้มารับ'}`, size: 'sm', wrap: true }] },
+      footer: { type: 'box', layout: 'vertical', contents: [btn('ดูออเดอร์', url, false)] } },
+  };
+  if (o.status === 'shipped') return {
+    type: 'flex', altText: `🚚 ${shopName} ส่งของออเดอร์ #${o.no} แล้ว${o.tracking ? ` เลขพัสดุ ${o.tracking}` : ''}`,
+    contents: { type: 'bubble', size: 'kilo', header: head(o.delivery === 'ship' ? '🚚 ส่งของแล้ว' : '🎉 รับของเรียบร้อย', `ออเดอร์ #${o.no} · ${shopName}`, GREEN),
+      body: { type: 'box', layout: 'vertical', spacing: 'sm', contents: [
+        ...(o.tracking ? [{ type: 'text', text: 'เลขพัสดุ', size: 'xs', color: MUTED }, { type: 'text', text: o.tracking, size: 'xl', weight: 'bold', wrap: true }] : [{ type: 'text', text: 'ขอบคุณที่อุดหนุนนะคะ 🙏', size: 'sm' }]),
+      ] },
+      footer: { type: 'box', layout: 'vertical', contents: [btn('ดูออเดอร์', url, false)] } },
+  };
+  if (o.status === 'cancelled') return text(`ออเดอร์ #${o.no} ของร้าน ${shopName} ถูกยกเลิกแล้ว ถ้าสงสัยพิมพ์สอบถามในแชทนี้ได้เลยค่ะ`);
+  return null;
+}
+
+/** Alert to the seller's own LINE (new order / new slip). */
+export function sellerFlex(o: OrderLike, kind: 'new' | 'slip', shopName: string): Msg {
+  const url = `${APP_URL}#/orders`;
+  const title = kind === 'slip' ? `🧾 สลิปใหม่ · ออเดอร์ #${o.no}` : `🛒 ออเดอร์ใหม่ #${o.no}`;
+  return {
+    type: 'flex', altText: `${title} ${o.customer_name} ${baht(o.total)}`,
+    contents: { type: 'bubble', size: 'kilo', header: head(title, shopName, kind === 'slip' ? ORANGE : BLUE),
+      body: { type: 'box', layout: 'vertical', spacing: 'sm', contents: [
+        { type: 'text', text: o.customer_name, weight: 'bold', size: 'md', wrap: true },
+        ...itemsBox(o),
+        { type: 'text', text: kind === 'slip' ? 'ตรวจสลิป แล้วกดยืนยันรับเงินในระบบ' : 'รอลูกค้าโอนเงิน', size: 'xs', color: MUTED, margin: 'md', wrap: true },
+      ] },
+      footer: { type: 'box', layout: 'vertical', contents: [btn(kind === 'slip' ? 'ตรวจสลิป' : 'ดูออเดอร์', url)] } },
+  };
+}
