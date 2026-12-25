@@ -113,3 +113,19 @@ export function sellerFlex(o: OrderLike, kind: 'new' | 'slip', shopName: string)
       footer: { type: 'box', layout: 'vertical', contents: [btn(kind === 'slip' ? 'ตรวจสลิป' : 'ดูออเดอร์', url)] } },
   };
 }
+
+/** Reply when a customer asks to see the products (e.g. the rich-menu "เลือกสินค้า" text). */
+export function shopFlex(shopName: string, slug: string, logo?: string | null): Msg {
+  const url = `${APP_URL}#/s/${slug}`;
+  return {
+    type: 'flex', altText: `🛍️ เลือกสินค้าร้าน ${shopName}`,
+    contents: {
+      type: 'bubble', size: 'kilo',
+      header: head(`🛍️ ${shopName}`, 'กดปุ่มด้านล่างเพื่อเลือกสินค้าและสั่งซื้อ'),
+      body: { type: 'box', layout: 'vertical', spacing: 'sm', contents: [
+        { type: 'text', text: '1) เลือกสินค้าใส่ตะกร้า\n2) กรอกที่อยู่ แล้วยืนยันสั่งซื้อ\n3) กด “ส่งออเดอร์เข้าแชท” รับบิลในแชทนี้\n4) โอนเงิน แล้วส่งรูปสลิปในแชทนี้ได้เลย', size: 'sm', color: MUTED, wrap: true },
+      ] },
+      footer: { type: 'box', layout: 'vertical', contents: [btn('เลือกสินค้า / สั่งซื้อ', url)] },
+    },
+  };
+}

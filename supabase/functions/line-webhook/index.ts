@@ -4,7 +4,7 @@
 // - แม่ค้าพิมพ์ "รับแจ้งเตือน <รหัส>" → รับแจ้งเตือนออเดอร์ในแชทนี้
 // ข้อความอื่น ๆ ไม่ตอบ (ร้านคุยกับลูกค้าตามปกติ)
 import { adminClient, json } from '../_shared/common.ts';
-import { billFlex, lineApi, reply, text } from '../_shared/line.ts';
+import { billFlex, lineApi, reply, shopFlex, text } from '../_shared/line.ts';
 import { notifySeller } from '../_shared/notify.ts';
 
 Deno.serve(async (req) => {
@@ -14,10 +14,11 @@ Deno.serve(async (req) => {
     if (!/^[0-9a-f-]{36}$/.test(shopId)) return json({ ok: true });
     const body = await req.json().catch(() => ({}));
     const db = adminClient();
-    const { data: l } = await db.from('shop_line').select('*, shops(name)').eq('shop_id', shopId).maybeSingle();
+    const { data: l } = await db.from('shop_line').select('*, shops(name, slug, open)').eq('shop_id', shopId).maybeSingle();
     // only events sent to this shop's bot are handled (others are ignored)
     if (!l || body.destination !== l.bot_user_id) return json({ ok: true });
-    const shopName = (Array.isArray(l.shops) ? l.shops[0]?.name : l.shops?.name) ?? '';
+    const shopRow = (Array.isArray(l.shops) ? l.shops[0] : l.shops) ?? {};
+    const shopName = shopRow.name ?? '';
 
     for (const ev of (body.events ?? []) as Record<string, any>[]) { // deno-lint-ignore no-explicit-any
       const uid: string = ev.source?.type === 'user' ? ev.source.userId : '';
@@ -35,6 +36,7 @@ Deno.serve(async (req) => {
         shop_id: shopId, user_id: uid, display_name: name || null, ...(pic ? { picture_url: pic } : {}),
         last_text: msgText ? msgText.slice(0, 120) : ev.message?.type === 'image' ? '[รูปภาพ]' : null, last_seen_at: new Date().toISOString(),
       });
+      if (ev.type === 'follow' && shopRow.slug) { await reply(l.token, ev.replyToken, [shopFlex(shopName, shopRow.slug)]); continue; }
       if (ev.type !== 'message') continue;
 
       if (msgText) {
@@ -64,6 +66,11 @@ Deno.serve(async (req) => {
           if (!o.line_user_id) await db.from('orders').update({ line_user_id: uid }).eq('id', o.id);
           if (o.status === 'pending' || o.status === 'slip') await reply(l.token, ev.replyToken, [billFlex(o, shopName)]);
           else await reply(l.token, ev.replyToken, [text(`ออเดอร์ #${o.no} ร้านได้รับเงินแล้วค่ะ จะแจ้งในแชทนี้เมื่อส่งของ`)]);
+          continue;
+        }
+        // customer wants to see the products (rich-menu text or typed) → reply the shop card (reply = free)
+        if (shopRow.slug && /^\s*(เลือกสินค้า|ดูสินค้า|สินค้า|สั่งซื้อ|สั่งของ|สั่งสินค้า|ซื้อ|ร้านค้า|หน้าร้าน|เมนู|shop|menu|order)\s*[!?.]*\s*$/i.test(msgText)) {
+          await reply(l.token, ev.replyToken, [shopRow.open === false ? text(`ร้าน ${shopName} ปิดรับออเดอร์ชั่วคราว พิมพ์สอบถามในแชทนี้ได้เลยค่ะ`) : shopFlex(shopName, shopRow.slug)]);
           continue;
         }
         continue;
