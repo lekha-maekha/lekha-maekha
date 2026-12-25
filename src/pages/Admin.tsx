@@ -54,9 +54,9 @@ export default function Admin() {
         <span><b>{d.cfg.enabled ? 'เปิดเก็บค่าบริการอยู่' : 'ยังไม่เปิดเก็บค่าบริการ'}</b><br /><span className="small">{d.cfg.enabled ? 'ร้านที่ยังไม่จ่าย ลูกค้าจะสั่งซื้อไม่ได้' : 'ทุกร้านรับออเดอร์ได้ฟรี จนกว่าจะเปิดในแท็บ "ตั้งค่า"'}</span></span></div>
 
       <div className="chips" role="tablist">
-        <button className={`chip ${tab === 'pay' ? 'on' : ''}`} onClick={() => setTab('pay')}>การชำระเงิน {toReview.length > 0 && <span className="n">{toReview.length}</span>}</button>
+        <button className={`chip ${tab === 'pay' ? 'on' : ''}`} onClick={() => setTab('pay')}>ชำระเงิน {toReview.length > 0 && <span className="n">{toReview.length}</span>}</button>
         <button className={`chip ${tab === 'shops' ? 'on' : ''}`} onClick={() => setTab('shops')}>ร้านค้า <span className="n">{d.shops.length}</span></button>
-        <button className={`chip ${tab === 'promo' ? 'on' : ''}`} onClick={() => setTab('promo')}>โปรโมชัน</button>
+        <button className={`chip ${tab === 'promo' ? 'on' : ''}`} onClick={() => setTab('promo')}>โปร</button>
         <button className={`chip ${tab === 'cfg' ? 'on' : ''}`} onClick={() => setTab('cfg')}>ตั้งค่า{dirty && ' •'}</button>
       </div>
 
