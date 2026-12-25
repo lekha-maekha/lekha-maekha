@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { callAuthFn, errText } from '../lib/supabase';
+import { callAuthFn, errText, supabase } from '../lib/supabase';
 import { baht, digits, thDate } from '../lib/format';
 import type { BillState } from '../lib/types';
+import { useAuth } from '../lib/auth';
 import { Sheet, Spinner, Switch, ask, toast, withBusy } from '../components/ui';
 
 type PlanKey = '1' | '6' | '12';
@@ -21,10 +22,13 @@ const METHOD: Record<string, string> = { qr: 'โอน + สลิป', card: '
 const today = () => new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10);
 
 export default function Admin() {
+  const hasShop = Boolean(useAuth().shop);
   const [d, setD] = useState<AData | null>(null);
   const [cfg, setCfg] = useState<Cfg | null>(null);
   const [tab, setTab] = useState<'pay' | 'shops' | 'promo' | 'cfg'>('pay');
   const [denied, setDenied] = useState('');
+  const [email, setEmail] = useState('');
+  useEffect(() => { supabase.auth.getUser().then(({ data }) => setEmail(data.user?.email ?? '')); }, []);
 
   const load = useCallback(async () => {
     try { const r = await callAuthFn<AData>('billing', { action: 'admin_get' }); setD(r); setCfg((c) => c ?? r.cfg); }
@@ -32,7 +36,13 @@ export default function Admin() {
   }, []);
   useEffect(() => { load(); }, [load]);
 
-  if (denied) return <div className="empty"><div className="ico">🔒</div><h2>{denied}</h2><Link to="/" className="btn btn-outline" style={{ marginTop: 16 }}>กลับหน้าหลัก</Link></div>;
+  if (denied) return (
+    <div className="empty"><div className="ico">🔒</div>
+      <h2>บัญชีนี้ยังไม่ได้รับสิทธิ์ผู้ดูแลระบบ</h2>
+      <p style={{ marginTop: 8 }}>แจ้งทีมงานให้เปิดสิทธิ์ให้อีเมล <b>{email}</b> แล้วเปิดหน้านี้ใหม่</p>
+      <button className="btn btn-outline" style={{ marginTop: 16 }} onClick={() => location.reload()}>ลองใหม่</button>
+    </div>
+  );
   if (!d || !cfg) return <Spinner text="กำลังโหลดหน้าผู้ดูแล…" />;
 
   const toReview = d.payments.filter((p) => p.method === 'qr' && p.status === 'paid' && !p.reviewed_at);
@@ -48,7 +58,7 @@ export default function Admin() {
 
   return (
     <div className="stack">
-      <div className="row"><Link to="/billing" className="btn btn-ghost btn-sm">‹ ค่าบริการ</Link></div>
+      {hasShop && <div className="row"><Link to="/billing" className="btn btn-ghost btn-sm">‹ ค่าบริการ</Link></div>}
       <h1>ผู้ดูแลระบบ</h1>
       <div className={`alert ${cfg.enabled ? 'ok' : 'warn'}`}><span>{cfg.enabled ? '✓' : '⏸'}</span>
         <span><b>{d.cfg.enabled ? 'เปิดเก็บค่าบริการอยู่' : 'ยังไม่เปิดเก็บค่าบริการ'}</b><br /><span className="small">{d.cfg.enabled ? 'ร้านที่ยังไม่จ่าย ลูกค้าจะสั่งซื้อไม่ได้' : 'ทุกร้านรับออเดอร์ได้ฟรี จนกว่าจะเปิดในแท็บ "ตั้งค่า"'}</span></span></div>

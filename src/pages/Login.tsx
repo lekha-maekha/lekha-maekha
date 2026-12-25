@@ -2,8 +2,8 @@ import { useState, type FormEvent } from 'react';
 import { callFn, errText, supabase } from '../lib/supabase';
 import { Icon } from '../components/ui';
 
-export default function Login() {
-  const [mode, setMode] = useState<'signup' | 'login'>('signup');
+export default function Login({ admin = false }: { admin?: boolean }) {
+  const [mode, setMode] = useState<'signup' | 'login'>(admin ? 'login' : 'signup');
   const [email, setEmail] = useState('');
   const [pw, setPw] = useState('');
   const [show, setShow] = useState(false);
@@ -28,7 +28,13 @@ export default function Login() {
 
   return (
     <div className="page stack" style={{ paddingTop: 32 }}>
-      <div className="hero stack-sm">
+      {admin ? (
+        <div className="hero stack-sm">
+          <div className="row"><img src="./icon.svg" alt="" width={44} height={44} style={{ borderRadius: 12 }} /><h1 style={{ color: 'var(--aqua-ink)' }}>ผู้ดูแลระบบ</h1></div>
+          <p>เลขาแม่ค้า · ตั้งราคา โปรโมชัน ตรวจสลิปค่าบริการ</p>
+        </div>
+      ) : (
+        <div className="hero stack-sm">
         <div className="row"><img src="./icon.svg" alt="" width={44} height={44} style={{ borderRadius: 12 }} /><h1 style={{ color: 'var(--aqua-ink)' }}>เลขาแม่ค้า</h1></div>
         <p style={{ fontSize: 18, lineHeight: '28px' }}>ผู้ช่วยแม่ค้าออนไลน์ จดออเดอร์ เช็คสลิป สรุปยอดให้ทุกวัน</p>
         <ul className="small" style={{ margin: '8px 0 0', paddingLeft: 20, lineHeight: '26px' }}>
@@ -37,10 +43,11 @@ export default function Login() {
           <li>รู้ยอดขายวันนี้ สินค้าไหนขายดี ในหน้าเดียว</li>
         </ul>
       </div>
+      )}
 
       <div className="card stack">
         <div className="chips" role="tablist">
-          <button type="button" role="tab" aria-selected={mode === 'signup'} className={`chip ${mode === 'signup' ? 'on' : ''}`} style={{ justifyContent: 'center', flex: 1 }} onClick={() => { setMode('signup'); setErr(''); }}>สมัครใช้ฟรี</button>
+          <button type="button" role="tab" aria-selected={mode === 'signup'} className={`chip ${mode === 'signup' ? 'on' : ''}`} style={{ justifyContent: 'center', flex: 1 }} onClick={() => { setMode('signup'); setErr(''); }}>{admin ? 'สร้างบัญชีผู้ดูแล' : 'สมัครใช้ฟรี'}</button>
           <button type="button" role="tab" aria-selected={mode === 'login'} className={`chip ${mode === 'login' ? 'on' : ''}`} style={{ justifyContent: 'center', flex: 1 }} onClick={() => { setMode('login'); setErr(''); }}>เข้าสู่ระบบ</button>
         </div>
         <form className="stack" onSubmit={submit} noValidate>
@@ -57,12 +64,12 @@ export default function Login() {
           </label>
           {err && <div className="alert bad" role="alert">{err}</div>}
           <button className="btn btn-primary btn-block btn-lg" disabled={busy}>
-            {busy ? <><span className="spin" />{mode === 'signup' ? 'กำลังสมัคร…' : 'กำลังเข้าสู่ระบบ…'}</> : mode === 'signup' ? 'สมัครและเริ่มตั้งร้าน' : 'เข้าสู่ระบบ'}
+            {busy ? <><span className="spin" />{mode === 'signup' ? 'กำลังสมัคร…' : 'กำลังเข้าสู่ระบบ…'}</> : mode === 'signup' ? (admin ? 'สร้างบัญชีผู้ดูแล' : 'สมัครและเริ่มตั้งร้าน') : 'เข้าสู่ระบบ'}
           </button>
         </form>
         {mode === 'login' && <p className="caption center">ลืมรหัสผ่าน? ติดต่อทีมงานเลขาแม่ค้า</p>}
       </div>
-      <p className="caption center row" style={{ justifyContent: 'center' }}><Icon name="check" size={16} /> สมัครฟรี ไม่ต้องผูกบัตร</p>
+      {!admin && <p className="caption center row" style={{ justifyContent: 'center' }}><Icon name="check" size={16} /> สมัครฟรี ไม่ต้องผูกบัตร</p>}
     </div>
   );
 }

@@ -7,14 +7,30 @@ import Shell from './pages/Shell';
 import Store from './pages/Store';
 import OrderPage from './pages/OrderPage';
 import Admin from './pages/Admin';
+import { supabase } from './lib/supabase';
+
+function AdminFrame() {
+  const { session } = useAuth();
+  return (
+    <>
+      <header className="topbar"><div className="topbar-in">
+        <img className="logo" src="./icon.svg" alt="" />
+        <div className="grow" style={{ minWidth: 0 }}><b>ผู้ดูแลระบบ</b><div className="caption" style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{session?.user.email}</div></div>
+        <button className="btn btn-outline btn-sm" onClick={() => supabase.auth.signOut()}>ออกจากระบบ</button>
+      </div></header>
+      <main className="page"><Admin /></main>
+    </>
+  );
+}
 
 function SellerApp() {
   const { session, shop, loading, setup } = useAuth();
   const loc = useLocation();
   if (loading) return <Spinner />;
-  if (!session) return <Login />;
-  // ผู้ดูแลระบบอาจไม่มีร้านของตัวเอง
-  if (!shop && loc.pathname === '/admin') return <main className="page"><Admin /></main>;
+  const isAdmin = loc.pathname === '/admin';
+  // ผู้ดูแลระบบไม่ต้องมีร้าน: หน้า #/admin มีหน้าเข้าสู่ระบบของตัวเอง และไม่พาไปตั้งร้าน
+  if (!session) return <Login admin={isAdmin} />;
+  if (!shop && isAdmin) return <AdminFrame />;
   if (!shop || setup) return <Setup />;
   return <Shell />;
 }
