@@ -25,7 +25,13 @@ export const text = (t: string): Msg => ({ type: 'text', text: t.slice(0, 4900) 
 
 const nf = new Intl.NumberFormat('th-TH', { maximumFractionDigits: 2 });
 export const baht = (n: number | string) => `฿${nf.format(Number(n))}`;
-const BLUE = '#1f4fcc', INK = '#151920', MUTED = '#535b69', GREEN = '#166a35', ORANGE = '#c2470a';
+// สีเดียวกับหน้าเว็บ: Aqua Splash (#87CCD0) ตัวหนังสือฟ้าเขียวเข้ม, ชมพูสำหรับเรื่องที่ต้องทำ
+const BLUE = '#1a7f88', INK = '#0b4f55', MUTED = '#4e6e72', GREEN = 'aqua', ORANGE = 'pink';
+const HEAD: Record<string, { g: [string, string, string]; title: string; sub: string }> = {
+  aqua: { g: ['#f0fbfb', '#c2e7ea', '#87ccd0'], title: '#0b4f55', sub: '#1a7f88' },
+  pink: { g: ['#fff5f8', '#ffd3e0', '#ff9bb8'], title: '#7a0d38', sub: '#b0124f' },
+};
+const ACCENT: Record<string, string> = { aqua: '#1a7f88', pink: '#d6336c' };
 
 interface OrderLike {
   id: string; token: string; no: number; items: { name: string; qty: number; amount: number }[];
@@ -38,14 +44,19 @@ const row = (l: string, r: string, opt: { bold?: boolean; color?: string } = {})
     { type: 'text', text: r, size: 'sm', color: opt.color ?? INK, flex: 3, align: 'end', weight: opt.bold ? 'bold' : 'regular' },
   ],
 });
-const head = (title: string, sub: string, color = BLUE): Msg => ({
-  type: 'box', layout: 'vertical', backgroundColor: color, paddingAll: '16px', contents: [
-    { type: 'text', text: title, color: '#ffffff', weight: 'bold', size: 'lg', wrap: true },
-    { type: 'text', text: sub, color: '#ffffffcc', size: 'xs', margin: 'xs', wrap: true },
-  ],
-});
+const head = (title: string, sub: string, tone = 'aqua'): Msg => {
+  const h = HEAD[tone] ?? HEAD.aqua;
+  return {
+    type: 'box', layout: 'vertical', paddingAll: '16px',
+    background: { type: 'linearGradient', angle: '135deg', startColor: h.g[0], centerColor: h.g[1], endColor: h.g[2] },
+    contents: [
+      { type: 'text', text: title, color: h.title, weight: 'bold', size: 'lg', wrap: true },
+      { type: 'text', text: sub, color: h.sub, size: 'xs', margin: 'xs', wrap: true },
+    ],
+  };
+};
 const btn = (label: string, uri: string, primary = true): Msg => ({
-  type: 'button', style: primary ? 'primary' : 'secondary', color: primary ? BLUE : undefined, height: 'sm',
+  type: 'button', style: primary ? 'primary' : 'secondary', color: primary ? BLUE : '#d9f0f1', height: 'sm',
   action: { type: 'uri', label: label.slice(0, 40), uri },
 });
 function itemsBox(o: OrderLike): Msg[] {
@@ -68,7 +79,7 @@ export function billFlex(o: OrderLike, shopName: string): Msg {
       header: head(`🧾 บิลออเดอร์ #${o.no}`, shopName),
       body: { type: 'box', layout: 'vertical', spacing: 'sm', contents: [
         ...itemsBox(o),
-        { type: 'box', layout: 'vertical', margin: 'lg', backgroundColor: '#eef4ff', cornerRadius: '8px', paddingAll: '10px', contents: [
+        { type: 'box', layout: 'vertical', margin: 'lg', backgroundColor: '#e8f6f7', cornerRadius: '8px', paddingAll: '10px', contents: [
           { type: 'text', text: needInfo ? '1) กดปุ่มด้านล่าง กรอกชื่อ เบอร์ ที่อยู่\n2) สแกน QR จ่ายเงิน\n3) ส่งรูปสลิปในแชทนี้ได้เลย' : '1) กดปุ่มด้านล่างเพื่อสแกน QR จ่ายเงิน\n2) ส่งรูปสลิปในแชทนี้ได้เลย', size: 'xs', color: BLUE, wrap: true },
         ] },
       ] },
@@ -104,7 +115,7 @@ export function sellerFlex(o: OrderLike, kind: 'new' | 'slip', shopName: string)
   const title = kind === 'slip' ? `🧾 สลิปใหม่ · ออเดอร์ #${o.no}` : `🛒 ออเดอร์ใหม่ #${o.no}`;
   return {
     type: 'flex', altText: `${title} ${o.customer_name} ${baht(o.total)}`,
-    contents: { type: 'bubble', size: 'kilo', header: head(title, shopName, kind === 'slip' ? ORANGE : BLUE),
+    contents: { type: 'bubble', size: 'kilo', header: head(title, shopName, kind === 'slip' ? ORANGE : 'aqua'),
       body: { type: 'box', layout: 'vertical', spacing: 'sm', contents: [
         { type: 'text', text: o.customer_name, weight: 'bold', size: 'md', wrap: true },
         ...itemsBox(o),
@@ -138,7 +149,7 @@ export function sellerMenuFlex(shopName: string, waiting: number): Msg {
       type: 'bubble', size: 'kilo',
       header: head('🏪 หลังร้าน', shopName),
       body: { type: 'box', layout: 'vertical', spacing: 'sm', contents: [
-        { type: 'text', text: waiting > 0 ? `มีออเดอร์ที่ต้องทำ ${waiting} รายการ` : 'ไม่มีออเดอร์ค้าง', weight: 'bold', size: 'md', color: waiting > 0 ? ORANGE : GREEN },
+        { type: 'text', text: waiting > 0 ? `มีออเดอร์ที่ต้องทำ ${waiting} รายการ` : 'ไม่มีออเดอร์ค้าง', weight: 'bold', size: 'md', color: waiting > 0 ? ACCENT.pink : ACCENT.aqua },
         { type: 'text', text: 'เปิดครั้งแรกต้องเข้าสู่ระบบ ครั้งต่อไปเข้าได้เลย', size: 'xs', color: MUTED, wrap: true },
       ] },
       footer: { type: 'box', layout: 'vertical', spacing: 'sm', contents: [
