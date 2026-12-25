@@ -7,7 +7,8 @@ import { Sheet, Spinner, Switch, ask, toast, withBusy } from '../components/ui';
 type PlanKey = '1' | '6' | '12';
 interface Promo { id: string; name: string; from: string; to: string; kind: 'price' | 'free'; price: number; months: number; days: number }
 interface Cfg { enabled: boolean; plans: Record<PlanKey, number>; promos: Promo[]; promptpay: string; promptpayName: string; bankName: string;
-  bankAccount: string; bankAccountName: string; graceDays: number; remindDays: number }
+  bankAccount: string; bankAccountName: string; graceDays: number; remindDays: number;
+  fee: { type: 'baht' | 'pct'; value: number } }
 interface AShop { id: string; name: string; slug: string; email: string; phone: string | null; state: BillState; until: string | null; created_at: string; products: number; orders: number; promo: Promo | null }
 interface APay { id: string; shop_id: string; method: string; months: number; days: number; amount: number; status: string; slip_path: string | null;
   period_to: string | null; created_at: string; reviewed_at: string | null; note: string | null; shops: { name: string } | null }
@@ -221,6 +222,8 @@ function Settings({ cfg, setCfg, saved, save, stripe, reload }: { cfg: Cfg; setC
   const set = <K extends keyof Cfg>(k: K, v: Cfg[K]) => setCfg({ ...cfg, [k]: v });
   const setPlan = (k: PlanKey, v: string) => setCfg({ ...cfg, plans: { ...cfg.plans, [k]: Number(v.replace(/[^0-9.]/g, '')) || 0 } });
   const dirty = JSON.stringify(cfg) !== JSON.stringify(saved);
+  const fee = cfg.fee ?? { type: 'baht' as const, value: 0 };
+  const feeAmt = Math.round((fee.type === 'pct' ? cfg.plans['1'] * fee.value / 100 : fee.value) * 100) / 100;
   async function toggle(v: boolean) {
     if (v && !(await ask({ title: 'เปิดเก็บค่าบริการ?', text: 'ร้านที่ยังไม่จ่าย (หรือไม่มีโปรใช้ฟรี) จะรับออเดอร์ไม่ได้ทันที ตั้งวันใช้งานให้ร้านเดิมในแท็บ "ร้านค้า" ก่อนได้', ok: 'เปิดเก็บเงิน' }))) return;
     await save({ ...cfg, enabled: v });
@@ -244,6 +247,22 @@ function Settings({ cfg, setCfg, saved, save, stripe, reload }: { cfg: Cfg; setC
             <label key={k} className="field grow"><span className="label">{k === '1' ? 'รายเดือน' : k === '6' ? '6 เดือน' : '1 ปี'}</span>
               <input className="input" inputMode="decimal" value={cfg.plans[k] || ''} onChange={(e) => setPlan(k, e.target.value)} /></label>
           ))}
+        </div>
+        <div className="stack-sm fee-box">
+          <b>ค่าธรรมเนียม (เฉพาะรายเดือน)</b>
+          <p className="small muted">เก็บเพิ่มทุกครั้งที่ร้านจ่ายแพ็กรายเดือน แพ็ก 6 เดือน และ 1 ปี ฟรีค่าธรรมเนียม · ใส่ 0 = ไม่เก็บ</p>
+          <div className="row" style={{ gap: 8, alignItems: 'flex-end' }}>
+            <div className="chips" role="radiogroup" aria-label="แบบค่าธรรมเนียม">
+              <button type="button" role="radio" aria-checked={fee.type === 'baht'} className={`chip ${fee.type === 'baht' ? 'on' : ''}`} onClick={() => set('fee', { ...fee, type: 'baht' })}>เป็นบาท</button>
+              <button type="button" role="radio" aria-checked={fee.type === 'pct'} className={`chip ${fee.type === 'pct' ? 'on' : ''}`} onClick={() => set('fee', { ...fee, type: 'pct' })}>เป็น %</button>
+            </div>
+            <label className="field grow"><span className="label">{fee.type === 'pct' ? 'กี่ % ของราคารายเดือน' : 'กี่บาทต่อครั้ง'}</span>
+              <input className="input" inputMode="decimal" value={fee.value || ''} placeholder="0" onChange={(e) => set('fee', { ...fee, value: Number(e.target.value.replace(/[^0-9.]/g, '')) || 0 })} /></label>
+          </div>
+          {cfg.plans['1'] > 0 && fee.value > 0 && (
+            <p className="small">ร้านจ่ายรายเดือน: {baht(cfg.plans['1'])} + ค่าธรรมเนียม {baht(feeAmt)} = <b>{baht(cfg.plans['1'] + feeAmt)}</b></p>
+          )}
+          {fee.type === 'pct' && fee.value > 100 && <p className="small" style={{ color: 'var(--danger)' }}>ใส่ได้ไม่เกิน 100%</p>}
         </div>
         <div className="row" style={{ gap: 8 }}>
           <label className="field grow"><span className="label">ผ่อนผันหลังหมดอายุ (วัน)</span><input className="input" inputMode="numeric" value={cfg.graceDays} onChange={(e) => set('graceDays', Number(digits(e.target.value)) || 0)} /></label>

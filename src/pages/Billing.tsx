@@ -13,7 +13,8 @@ const METHOD: Record<string, string> = { qr: 'โอนพร้อมเพย�
 
 export interface BillInfo {
   cfg: { enabled: boolean; plans: Record<PlanKey, number>; normalPlans: Record<PlanKey, number>; promptpay: string; promptpayName: string;
-         bankName: string; bankAccount: string; bankAccountName: string; graceDays: number };
+         bankName: string; bankAccount: string; bankAccountName: string; graceDays: number;
+         fees?: Record<PlanKey, number>; normalFee?: number };
   card: boolean;
   promo: { name: string; kind: 'price' | 'free'; price: number; months: number; days: number; started: boolean; active: boolean; until: string | null; normal: number } | null;
   me: MyBilling | null;
@@ -61,7 +62,10 @@ export default function Billing() {
   if (!d) return <Spinner text="กำลังโหลดค่าบริการ…" />;
   const st = stateText(d.me);
   const plans = (['1', '6', '12'] as PlanKey[]).filter((k) => d.cfg.plans[k] > 0);
-  const price = plan ? d.cfg.plans[plan] : 0;
+  const feeOf = (k: PlanKey) => d.cfg.fees?.[k] ?? 0;
+  const anyFee = feeOf('1') > 0;
+  const fee = plan ? feeOf(plan) : 0;
+  const price = plan ? Math.round((d.cfg.plans[plan] + fee) * 100) / 100 : 0;
   const hasQr = Boolean(d.cfg.promptpay || d.cfg.bankAccount);
   const freePromo = d.promo && !d.promo.started && d.promo.kind === 'free' ? d.promo : null;
   const pricePromo = d.promo && d.promo.active && d.promo.kind === 'price' ? d.promo : null;
@@ -124,14 +128,16 @@ export default function Billing() {
         <div className="card stack">
           <h3>{d.me?.state === 'unpaid' ? '1. เลือกแพ็กเกจ' : '1. เลือกแพ็กเกจต่ออายุ'}</h3>
           {pricePromo && (
-            <div className="alert promo"><span>🎉</span><span><b>{pricePromo.name}</b><br /><span className="small">รายเดือนเหลือ {baht(pricePromo.price)} {pricePromo.started ? `ถึง ${thDate(pricePromo.until!)}` : `${pricePromo.months} เดือนแรก`} (ปกติ {baht(pricePromo.normal)})</span></span></div>
+            <div className="alert promo"><span>🎉</span><span><b>{pricePromo.name}</b><br /><span className="small">รายเดือนเหลือ {baht(pricePromo.price)}{anyFee && ' + ค่าธรรมเนียม'} {pricePromo.started ? `ถึง ${thDate(pricePromo.until!)}` : `${pricePromo.months} เดือนแรก`} (ปกติ {baht(pricePromo.normal)})</span></span></div>
           )}
           <div className="stack-sm" role="radiogroup" aria-label="แพ็กเกจ">
             {plans.map((k) => (
               <label key={k} className={`check ${plan === k ? 'on' : ''}`}>
                 <input type="radio" name="plan" checked={plan === k} onChange={() => setPlan(k)} />
-                <span className="grow"><b>{PLAN[k]}</b>{k !== '1' && d.cfg.plans['1'] > 0 && <span className="small muted"> · เฉลี่ย {baht(d.cfg.plans[k] / Number(k))}/เดือน</span>}</span>
-                <b>{baht(d.cfg.plans[k])}</b>
+                <span className="grow"><b>{PLAN[k]}</b>{k !== '1' && d.cfg.plans['1'] > 0 && <span className="small muted"> · เฉลี่ย {baht(d.cfg.plans[k] / Number(k))}/เดือน</span>}
+                  {k === '1' && feeOf('1') > 0 && <span className="small muted"><br />+ ค่าธรรมเนียม {baht(feeOf('1'))} ทุกครั้งที่จ่าย</span>}
+                  {k !== '1' && anyFee && <><br /><span className="fee-free">✓ ฟรีค่าธรรมเนียม</span></>}</span>
+                <span style={{ textAlign: 'right' }}><b>{baht(d.cfg.plans[k] + feeOf(k))}</b>{feeOf(k) > 0 && <span className="small muted" style={{ display: 'block' }}>รวมค่าธรรมเนียม</span>}</span>
               </label>
             ))}
           </div>
@@ -147,6 +153,7 @@ export default function Billing() {
           {way === 'qr' && hasQr && plan && (
             <div className="stack center">
               <div className="price" style={{ fontSize: 32, lineHeight: '44px', color: 'var(--primary-text)' }}>{baht(price)}</div>
+              {fee > 0 && <p className="small muted" style={{ marginTop: -8 }}>ค่าบริการ {baht(d.cfg.plans[plan])} + ค่าธรรมเนียม {baht(fee)}</p>}
               {qrText && <><QrImg text={qrText} alt={`QR พร้อมเพย์ ${baht(price)}`} /><p className="small muted">สแกนด้วยแอปธนาคาร ยอดขึ้นให้อัตโนมัติ{d.cfg.promptpayName && ` · ชื่อบัญชี ${d.cfg.promptpayName}`}</p></>}
               {d.cfg.bankAccount && (
                 <div className="card flat stack-sm" style={{ textAlign: 'left', background: 'var(--surface-sunken)', borderColor: 'transparent', width: '100%' }}>

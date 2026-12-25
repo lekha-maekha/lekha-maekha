@@ -5,7 +5,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2.46.1';
 import { decodeBase64 } from 'jsr:@std/encoding@1/base64';
 import { adminClient, corsHeaders, json } from '../_shared/common.ts';
 import {
-  type BillingCfg, cleanCfg, getSecret, loadCfg, PLAN_LABEL, PLAN_MONTHS, type PlanKey, planPrice, promoProblems, promoState,
+  type BillingCfg, cleanCfg, getSecret, loadCfg, PLAN_LABEL, PLAN_MONTHS, type PlanKey, planFee, planPrice, round2, promoProblems, promoState,
   setSecret, type ShopPromo, stripe, syncSubPrice,
 } from '../_shared/billing.ts';
 
@@ -52,10 +52,12 @@ Deno.serve(async (req) => {
         .select('id, method, months, days, amount, status, period_from, period_to, created_at, paid_at, note')
         .eq('shop_id', shop.id).order('created_at', { ascending: false }).limit(30) : { data: [] };
       const plans = { ...cfg.plans, '1': cfg.plans['1'] > 0 || (st?.active && st.promo.kind === 'price') ? planPrice(cfg, '1', st) : 0 };
+      const fees = { '1': planFee(cfg, '1', plans['1']), '6': 0, '12': 0 };
       const { data: adm } = await uc.rpc('is_platform_admin');
       return json({
         cfg: { enabled: cfg.enabled, plans, normalPlans: cfg.plans, promptpay: cfg.promptpay, promptpayName: cfg.promptpayName,
-               bankName: cfg.bankName, bankAccount: cfg.bankAccount, bankAccountName: cfg.bankAccountName, graceDays: cfg.graceDays },
+               bankName: cfg.bankName, bankAccount: cfg.bankAccount, bankAccountName: cfg.bankAccountName, graceDays: cfg.graceDays,
+               fees, fee: cfg.fee, normalFee: planFee(cfg, '1', cfg.plans['1']) },
         card: Boolean(await stripeKey()),
         promo: st ? { name: st.promo.name, kind: st.promo.kind, price: st.promo.price, months: st.promo.months, days: st.promo.days,
                       started: st.started, active: st.active, until: st.promo.until ?? null, normal: cfg.plans['1'] } : null,
@@ -86,7 +88,8 @@ Deno.serve(async (req) => {
       const auto = Boolean(body.auto) && months === '1';
       const st = promoNow();
       const price = planPrice(cfg, months, st);
-      if (price < 20) return json({ error: 'ยอดจ่ายด้วยบัตรต้องไม่ต่ำกว่า 20 บาท — ใช้โอนพร้อมเพย์แทนนะคะ' }, 400);
+      const amount = round2(price + planFee(cfg, months, price));
+      if (amount < 20) return json({ error: 'ยอดจ่ายด้วยบัตรต้องไม่ต่ำกว่า 20 บาท — ใช้โอนพร้อมเพย์แทนนะคะ' }, 400);
       if (auto && s.stripe_sub && ['active', 'trialing', 'past_due'].includes(s.stripe_sub_status ?? '')) {
         return json({ error: 'ร้านนี้ตั้งตัดบัตรอัตโนมัติอยู่แล้ว' }, 400);
       }
@@ -98,7 +101,7 @@ Deno.serve(async (req) => {
       }
       const usePromo = months === '1' && st?.active && !st.started && st.promo.kind === 'price';
       const { data: pay, error } = await db.from('payments').insert({
-        shop_id: s.id, owner_id: user.id, method: auto ? 'auto' : 'card', months: Number(months), price, amount: price,
+        shop_id: s.id, owner_id: user.id, method: auto ? 'auto' : 'card', months: Number(months), price, amount,
         promo: usePromo ? st!.promo : null,
       }).select('id').single();
       if (error) throw new Error(error.message);
@@ -106,7 +109,7 @@ Deno.serve(async (req) => {
       const name = `เลขาแม่ค้า ค่าบริการ${PLAN_LABEL[months]} · ${s.name}${auto ? ' (ตัดบัตรอัตโนมัติ)' : ''}`;
       const session = await stripe<{ id: string; url: string }>(key, 'POST', '/checkout/sessions', {
         mode: auto ? 'subscription' : 'payment', customer, locale: 'th', client_reference_id: s.id,
-        line_items: [{ quantity: 1, price_data: { currency: 'thb', unit_amount: Math.round(price * 100), product_data: { name: name.slice(0, 250) },
+        line_items: [{ quantity: 1, price_data: { currency: 'thb', unit_amount: Math.round(amount * 100), product_data: { name: name.slice(0, 250) },
           ...(auto ? { recurring: { interval: 'month', interval_count: 1 } } : {}) } }],
         metadata: meta,
         ...(auto ? { subscription_data: { metadata: meta } } : { payment_intent_data: { metadata: meta } }),
@@ -148,12 +151,13 @@ Deno.serve(async (req) => {
       if ((count ?? 0) >= 5) return json({ error: 'แนบสลิปบ่อยเกินไป — ลองใหม่ภายหลัง' }, 429);
       const st = promoNow();
       const price = planPrice(cfg, months, st);
+      const amount = round2(price + planFee(cfg, months, price));
       const usePromo = months === '1' && st?.active && !st.started && st.promo.kind === 'price';
       const path = `${s.id}/${Date.now()}.jpg`;
       const up = await db.storage.from('billing-slips').upload(path, decodeBase64(img), { contentType: 'image/jpeg' });
       if (up.error) throw new Error(up.error.message);
       const { data: pay, error } = await db.from('payments').insert({
-        shop_id: s.id, owner_id: user.id, method: 'qr', months: Number(months), price, amount: price, slip_path: path,
+        shop_id: s.id, owner_id: user.id, method: 'qr', months: Number(months), price, amount, slip_path: path,
         promo: usePromo ? st!.promo : null,
       }).select('id').single();
       if (error) throw new Error(error.message);

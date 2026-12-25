@@ -22,11 +22,15 @@ export interface BillingCfg {
   bankAccountName: string;
   graceDays: number;
   remindDays: number;
+  /** ค่าธรรมเนียม: เก็บเฉพาะแพ็กรายเดือน ทุกครั้งที่จ่าย (6 เดือน / 1 ปี ฟรีค่าธรรมเนียม) */
+  fee: Fee;
 }
+export interface Fee { type: 'baht' | 'pct'; value: number }
 
 export const DEFAULT_CFG: BillingCfg = {
   enabled: false, plans: { '1': 0, '6': 0, '12': 0 }, promos: [], promptpay: '', promptpayName: '',
   bankName: '', bankAccount: '', bankAccountName: '', graceDays: 1, remindDays: 3,
+  fee: { type: 'baht', value: 0 },
 };
 
 const num = (v: unknown, min: number, max: number, def: number) => {
@@ -70,8 +74,20 @@ export function cleanCfg(v: Partial<BillingCfg> | null | undefined, base: Billin
     bankAccountName: String(x.bankAccountName ?? '').trim().slice(0, 80),
     graceDays: Math.round(num(x.graceDays, 0, 30, 1)),
     remindDays: Math.round(num(x.remindDays, 0, 30, 3)),
+    fee: cleanFee(x.fee),
   };
 }
+
+export function cleanFee(v: unknown): Fee {
+  const o = (v ?? {}) as Partial<Fee>;
+  const type = o.type === 'pct' ? 'pct' : 'baht';
+  return { type, value: round2(num(o.value, 0, type === 'pct' ? 100 : 1e5, 0)) };
+}
+
+/** ค่าธรรมเนียมของยอดนี้: รายเดือนเท่านั้น (รวมราคาโปรรายเดือน) */
+export const planFee = (cfg: BillingCfg, months: PlanKey, price: number) =>
+  months !== '1' || !(cfg.fee.value > 0) || !(price > 0) ? 0
+    : round2(cfg.fee.type === 'pct' ? price * cfg.fee.value / 100 : cfg.fee.value);
 
 export function promoProblems(promos: Promo[]): string[] {
   const s = [...promos].sort((a, b) => a.from.localeCompare(b.from));
@@ -164,7 +180,8 @@ export async function syncSubPrice(db: SupabaseClient, key: string, shopId: stri
     if (!s?.paid_until) return;
     const cfg = await loadCfg(db);
     const st = promoState(cfg, s.created_at, s.promo as ShopPromo | null, String(s.paid_until));
-    const want = Math.round(planPrice(cfg, '1', st) * 100);
+    const base = planPrice(cfg, '1', st);
+    const want = Math.round((base + planFee(cfg, '1', base)) * 100);
     if (want < 2000) return;
     const sub = await stripe<{ items: { data: { id: string; price: { unit_amount: number; product: string; recurring?: { interval: string; interval_count: number } } }[] } }>(
       key, 'GET', `/subscriptions/${subId}`);
