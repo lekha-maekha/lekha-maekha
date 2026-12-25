@@ -22,7 +22,7 @@ export default function ShareShop({ shop, showGuide = false }: { shop: Shop; sho
         <button className="btn btn-primary grow" onClick={() => copyText(url, 'คัดลอกลิงก์ร้านแล้ว')}><Icon name="copy" size={20} />คัดลอกลิงก์</button>
         <a className="btn btn-outline grow" href={lineShare} target="_blank" rel="noreferrer"><Icon name="share" size={20} />ส่งทาง LINE</a>
       </div>
-      <QrImg text={url} alt={`QR หน้าร้าน ${shop.name}`} />
+      <div style={{ paddingTop: 8 }}><QrImg text={url} alt={`QR หน้าร้าน ${shop.name}`} /><p className="caption center" style={{ marginTop: 6 }}>พิมพ์ QR นี้ติดหน้าร้าน หรือส่งให้ลูกค้าสแกน</p></div>
       <div className="row">
         <button className="btn btn-outline grow" onClick={saveQr}><Icon name="download" size={20} />บันทึกรูป QR</button>
         <a className="btn btn-outline grow" href={url} target="_blank" rel="noreferrer"><Icon name="open" size={20} />ดูหน้าร้าน</a>

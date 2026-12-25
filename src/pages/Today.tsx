@@ -98,7 +98,7 @@ export default function Today({ st }: { st: OrdersState }) {
           </div>
         )}
       </div>
-      <p className="caption center">ไม่นับออเดอร์ที่ยกเลิก · อัปเดตเองทุก 20 วินาที</p>
+      <p className="caption center">ยอดขายรวมค่าส่ง · ไม่นับออเดอร์ที่ยกเลิก · อัปเดตเองทุก 20 วินาที</p>
     </div>
   );
 }

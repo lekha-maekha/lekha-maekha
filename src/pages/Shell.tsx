@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { NavLink, Navigate, Route, Routes } from 'react-router-dom';
 import { useAuth, shopUrl } from '../lib/auth';
 import { supabase } from '../lib/supabase';
 import { addDays, dayStart } from '../lib/format';
 import type { Order } from '../lib/types';
-import { Icon } from '../components/ui';
+import { Icon, toast } from '../components/ui';
 import Today from './Today';
 import Orders from './Orders';
 import Products from './Products';
@@ -17,13 +17,26 @@ export default function Shell() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [loaded, setLoaded] = useState(false);
 
+  const seen = useRef<Set<string> | null>(null);
   const reload = useCallback(async () => {
     const since = addDays(dayStart(), -62).toISOString();
     const { data } = await supabase.from('orders').select('*').gte('created_at', since).order('created_at', { ascending: false }).limit(2000);
-    if (data) setOrders(data as Order[]);
+    if (data) {
+      const list = data as Order[];
+      // tell the seller about new orders / new slips that arrived since the last check
+      const keys = new Set(list.map((o) => `${o.id}:${o.status}`));
+      if (seen.current) {
+        const fresh = list.filter((o) => !seen.current!.has(`${o.id}:${o.status}`) && (o.status === 'pending' || o.status === 'slip'));
+        const newO = fresh.filter((o) => o.status === 'pending').length;
+        const newS = fresh.filter((o) => o.status === 'slip').length;
+        if (newO || newS) toast(`🔔 ${newO ? `ออเดอร์ใหม่ ${newO} รายการ` : ''}${newO && newS ? ' · ' : ''}${newS ? `สลิปใหม่ ${newS} ใบ` : ''}`);
+      }
+      seen.current = keys;
+      setOrders(list);
+    }
     setLoaded(true);
   }, []);
-  const patch = (o: Order) => setOrders((list) => list.map((x) => (x.id === o.id ? o : x)));
+  const patch = (o: Order) => { seen.current?.add(`${o.id}:${o.status}`); setOrders((list) => list.map((x) => (x.id === o.id ? o : x))); };
 
   useEffect(() => {
     reload();
@@ -33,6 +46,8 @@ export default function Shell() {
     return () => { clearInterval(t); document.removeEventListener('visibilitychange', v); };
   }, [reload]);
 
+  const todo0 = orders.filter((o) => o.status === 'slip' || o.status === 'paid').length;
+  useEffect(() => { document.title = todo0 ? `(${todo0}) เลขาแม่ค้า` : 'เลขาแม่ค้า'; }, [todo0]);
   if (!shop) return null;
   const todo = orders.filter((o) => o.status === 'slip' || o.status === 'paid').length;
   const st: OrdersState = { orders, loaded, reload, patch };

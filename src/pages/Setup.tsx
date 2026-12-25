@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useAuth } from '../lib/auth';
 import { errText, supabase } from '../lib/supabase';
-import { digits, phoneOk } from '../lib/format';
+import { digits, fmtPhone, phoneOk } from '../lib/format';
 import type { Shop } from '../lib/types';
 import { toast } from '../components/ui';
 import ProductForm from '../components/ProductForm';
@@ -87,7 +87,7 @@ export default function Setup() {
           <h1>รับเงินและส่งของยังไง?</h1>
           <div className="stack-sm">
             <span className="label" style={{ fontWeight: 500, fontSize: 14 }}>รับเงินผ่านพร้อมเพย์</span>
-            <label className={`check ${ppSame ? 'on' : ''}`}><input type="checkbox" checked={ppSame} onChange={(e) => setPpSame(e.target.checked)} />ใช้เบอร์ร้าน {phone} เป็นพร้อมเพย์</label>
+            <label className={`check ${ppSame ? 'on' : ''}`}><input type="checkbox" checked={ppSame} onChange={(e) => setPpSame(e.target.checked)} />ใช้เบอร์ร้าน {fmtPhone(phone)} เป็นพร้อมเพย์</label>
             {!ppSame && (
               <label className="field">
                 <input className={`input ${tried && ppBad ? 'bad' : ''}`} inputMode="numeric" placeholder="เบอร์ 10 หลัก หรือเลขบัตรประชาชน 13 หลัก" value={pp} onChange={(e) => setPp(e.target.value)} />

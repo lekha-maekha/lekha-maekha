@@ -21,8 +21,7 @@ export default function Login() {
       if (mode === 'signup') await callFn('signup', { email: em, password: pw });
       const { error } = await supabase.auth.signInWithPassword({ email: em, password: pw });
       if (error) throw error;
-      if (mode === 'signup') sessionStorage.setItem('lekha-setup', '1');
-    } catch (e2) {
+          } catch (e2) {
       setErr(errText(e2));
     } finally { setBusy(false); }
   }
@@ -41,8 +40,8 @@ export default function Login() {
 
       <div className="card stack">
         <div className="chips" role="tablist">
-          <button type="button" role="tab" aria-selected={mode === 'signup'} className={`chip grow ${mode === 'signup' ? 'on' : ''}`} style={{ justifyContent: 'center' }} onClick={() => { setMode('signup'); setErr(''); }}>สมัครใช้ฟรี</button>
-          <button type="button" role="tab" aria-selected={mode === 'login'} className={`chip grow ${mode === 'login' ? 'on' : ''}`} style={{ justifyContent: 'center' }} onClick={() => { setMode('login'); setErr(''); }}>เข้าสู่ระบบ</button>
+          <button type="button" role="tab" aria-selected={mode === 'signup'} className={`chip ${mode === 'signup' ? 'on' : ''}`} style={{ justifyContent: 'center', flex: 1 }} onClick={() => { setMode('signup'); setErr(''); }}>สมัครใช้ฟรี</button>
+          <button type="button" role="tab" aria-selected={mode === 'login'} className={`chip ${mode === 'login' ? 'on' : ''}`} style={{ justifyContent: 'center', flex: 1 }} onClick={() => { setMode('login'); setErr(''); }}>เข้าสู่ระบบ</button>
         </div>
         <form className="stack" onSubmit={submit} noValidate>
           <label className="field">
