@@ -148,3 +148,19 @@ export function sellerMenuFlex(shopName: string, waiting: number): Msg {
     },
   };
 }
+
+/** Someone not registered typed "หลังร้าน": show how to become an alert recipient, with a button. */
+export function sellerJoinFlex(shopName: string): Msg {
+  return {
+    type: 'flex', altText: 'ลงทะเบียนรับแจ้งเตือนก่อนเข้าหลังร้าน',
+    contents: {
+      type: 'bubble', size: 'kilo',
+      header: head('🔒 สำหรับเจ้าของร้าน', shopName, ORANGE),
+      body: { type: 'box', layout: 'vertical', spacing: 'sm', contents: [
+        { type: 'text', text: 'ลงทะเบียนรับแจ้งเตือนก่อน (ทำครั้งเดียว)', weight: 'bold', size: 'sm', wrap: true },
+        { type: 'text', text: '1) กดปุ่มด้านล่าง แล้วเข้าสู่ระบบ\n2) กด “เพิ่ม” ตรงคนรับแจ้งเตือน\n3) พิมพ์ “รับแจ้งเตือน” ตามด้วยรหัสที่เห็น ส่งในแชทนี้\n4) พิมพ์ “หลังร้าน” อีกครั้ง', size: 'sm', color: MUTED, wrap: true },
+      ] },
+      footer: { type: 'box', layout: 'vertical', contents: [btn('เปิดหน้าตั้งค่าแจ้งเตือน', `${APP_URL}#/shop`)] },
+    },
+  };
+}

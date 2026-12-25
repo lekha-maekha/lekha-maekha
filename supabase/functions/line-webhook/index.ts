@@ -4,7 +4,7 @@
 // - แม่ค้าพิมพ์ "รับแจ้งเตือน <รหัส>" → รับแจ้งเตือนออเดอร์ในแชทนี้
 // ข้อความอื่น ๆ ไม่ตอบ (ร้านคุยกับลูกค้าตามปกติ)
 import { adminClient, json } from '../_shared/common.ts';
-import { billFlex, lineApi, reply, sellerMenuFlex, shopFlex, text } from '../_shared/line.ts';
+import { billFlex, lineApi, reply, sellerJoinFlex, sellerMenuFlex, shopFlex, text } from '../_shared/line.ts';
 import { notifySeller } from '../_shared/notify.ts';
 
 Deno.serve(async (req) => {
@@ -54,7 +54,7 @@ Deno.serve(async (req) => {
         }
         if (/^\s*(หลังร้าน|จัดการร้าน|ร้านของฉัน|เข้าระบบร้าน)\s*$/.test(msgText)) {
           const isSeller = ((l.notify_users ?? []) as { id: string }[]).some((u) => u.id === uid);
-          if (!isSeller) { await reply(l.token, ev.replyToken, [text('คำสั่งนี้สำหรับเจ้าของร้านที่ลงทะเบียนรับแจ้งเตือนแล้ว\nเปิดเลขาแม่ค้า → เมนู “ร้านค้า” → “คนที่ได้รับแจ้งเตือนออเดอร์” กด “เพิ่ม” ก่อนนะคะ')]); continue; }
+          if (!isSeller) { await reply(l.token, ev.replyToken, [sellerJoinFlex(shopName)]); continue; }
           const { count } = await db.from('orders').select('id', { count: 'exact', head: true }).eq('shop_id', shopId).in('status', ['slip', 'paid']);
           await reply(l.token, ev.replyToken, [sellerMenuFlex(shopName, count ?? 0)]);
           continue;
