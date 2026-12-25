@@ -1,16 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { NavLink, Navigate, Route, Routes, Link, useLocation } from 'react-router-dom';
+import { Navigate, Route, Routes, Link, useLocation } from 'react-router-dom';
 import { useAuth, shopUrl } from '../lib/auth';
 import { callAuthFn, supabase } from '../lib/supabase';
 import { addDays, dayStart } from '../lib/format';
 import type { MyBilling, Order } from '../lib/types';
 import { Icon, toast } from '../components/ui';
+import GlassNav from '../components/GlassNav';
 import Today from './Today';
 import Orders from './Orders';
 import Products from './Products';
 import ShopSettings from './ShopSettings';
 import Billing, { stateText } from './Billing';
-import Admin from './Admin';
 
 export interface OrdersState { orders: Order[]; loaded: boolean; reload: () => Promise<void>; patch: (o: Order) => void; lineOn: boolean }
 
@@ -96,18 +96,15 @@ export default function Shell() {
           <Route path="/products" element={<Products />} />
           <Route path="/shop" element={<ShopSettings />} />
           <Route path="/billing" element={<Billing />} />
-          <Route path="/admin" element={<Admin />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>
-      <nav className="bnav" aria-label="เมนูหลัก">
-        <div className="bnav-in">
-          <NavLink to="/" end className={({ isActive }) => (isActive ? 'on' : '')}><Icon name="chart" />ยอดขาย</NavLink>
-          <NavLink to="/orders" className={({ isActive }) => (isActive ? 'on' : '')}><Icon name="orders" />ออเดอร์{todo > 0 && <span className="badge">{todo}</span>}</NavLink>
-          <NavLink to="/products" className={({ isActive }) => (isActive ? 'on' : '')}><Icon name="box" />สินค้า</NavLink>
-          <NavLink to="/shop" className={({ isActive }) => (isActive ? 'on' : '')}><Icon name="store" />ร้านค้า</NavLink>
-        </div>
-      </nav>
+      <GlassNav items={[
+        { to: '/', label: 'ยอดขาย', icon: 'chart' },
+        { to: '/orders', label: 'ออเดอร์', icon: 'orders', badge: todo },
+        { to: '/products', label: 'สินค้า', icon: 'box' },
+        { to: '/shop', label: 'ร้านค้า', icon: 'store' },
+      ]} />
     </>
   );
 }

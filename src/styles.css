@@ -232,3 +232,32 @@ body { background: radial-gradient(1200px 520px at 50% -200px, rgba(135, 204, 20
 .card { box-shadow: 0 2px 14px rgba(135, 204, 208, .22); }
 .card-tap:hover { border-color: var(--aqua); box-shadow: var(--aqua-glow); }
 .price { color: var(--aqua-deep); text-shadow: 0 0 18px rgba(135, 204, 208, .6); }
+
+/* ---------------------------------------------------------------
+   แถบเมนูล่าง Liquid Glass (user asked 25/12/69): แคปซูลแก้วลอย + เลนส์แก้วเลื่อนตามเมนู / ตามนิ้ว
+   --------------------------------------------------------------- */
+.gnav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; padding: 0 12px calc(10px + env(safe-area-inset-bottom)); pointer-events: none; }
+.gnav-in { pointer-events: auto; position: relative; max-width: 536px; margin: 0 auto; display: grid; grid-template-columns: repeat(4, 1fr);
+  border-radius: 30px; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
+  background: linear-gradient(180deg, rgba(255,255,255,.62), rgba(232,248,249,.42));
+  backdrop-filter: blur(26px) saturate(190%); -webkit-backdrop-filter: blur(26px) saturate(190%);
+  border: 1px solid rgba(255,255,255,.75);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.95), inset 0 -1px 0 rgba(135,204,208,.35), 0 10px 30px rgba(11,79,85,.16), 0 0 24px rgba(135,204,208,.35); }
+.gnav-in::before { content: ''; position: absolute; inset: 1px 14px auto; height: 45%; border-radius: 30px 30px 60% 60%; pointer-events: none;
+  background: linear-gradient(180deg, rgba(255,255,255,.7), rgba(255,255,255,0)); }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .gnav-in { background: rgba(255,255,255,.97); } }
+.gnav .lens { position: absolute; top: 5px; bottom: 5px; left: 0; border-radius: 24px; pointer-events: none; z-index: 0;
+  background: linear-gradient(180deg, rgba(240,251,251,.95), rgba(194,231,234,.75));
+  border: 1px solid rgba(255,255,255,.9);
+  box-shadow: inset 0 1px 1px rgba(255,255,255,1), inset 0 -2px 6px rgba(135,204,208,.45), 0 4px 14px rgba(26,127,136,.22), 0 0 16px rgba(135,204,208,.7);
+  transition: transform .45s cubic-bezier(.34, 1.56, .64, 1), scale .2s ease, background .2s; will-change: transform; }
+.gnav .lens.press { scale: 1.12; background: linear-gradient(180deg, rgba(255,255,255,.75), rgba(194,231,234,.45)); }
+.gnav .lens.drag { transition: scale .2s ease, background .2s; }
+.gnav a { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 62px;
+  font-size: 13px; font-weight: 500; color: var(--ink-muted); text-decoration: none; transition: color .2s; -webkit-touch-callout: none; }
+.gnav a svg { transition: transform .25s cubic-bezier(.34, 1.56, .64, 1); }
+.gnav a.on { color: var(--aqua-ink); font-weight: 600; }
+.gnav a.on svg { stroke: var(--aqua-deep); transform: scale(1.08); filter: drop-shadow(0 0 6px rgba(135, 204, 208, 1)); }
+.gnav .badge { position: absolute; top: 6px; left: calc(50% + 6px); }
+.gnav a:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -4px; border-radius: 22px; }
+@media (prefers-reduced-motion: reduce) { .gnav .lens, .gnav a svg { transition: none; } }

@@ -1,9 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { callAuthFn, errText, supabase } from '../lib/supabase';
 import { baht, digits, thDate } from '../lib/format';
 import type { BillState } from '../lib/types';
-import { useAuth } from '../lib/auth';
 import { Sheet, Spinner, Switch, ask, toast, withBusy } from '../components/ui';
 
 type PlanKey = '1' | '6' | '12';
@@ -22,7 +20,6 @@ const METHOD: Record<string, string> = { qr: 'โอน + สลิป', card: '
 const today = () => new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10);
 
 export default function Admin() {
-  const hasShop = Boolean(useAuth().shop);
   const [d, setD] = useState<AData | null>(null);
   const [cfg, setCfg] = useState<Cfg | null>(null);
   const [tab, setTab] = useState<'pay' | 'shops' | 'promo' | 'cfg'>('pay');
@@ -58,7 +55,6 @@ export default function Admin() {
 
   return (
     <div className="stack">
-      {hasShop && <div className="row"><Link to="/billing" className="btn btn-ghost btn-sm">‹ ค่าบริการ</Link></div>}
       <h1>ผู้ดูแลระบบ</h1>
       <div className={`alert ${cfg.enabled ? 'ok' : 'warn'}`}><span>{cfg.enabled ? '✓' : '⏸'}</span>
         <span><b>{d.cfg.enabled ? 'เปิดเก็บค่าบริการอยู่' : 'ยังไม่เปิดเก็บค่าบริการ'}</b><br /><span className="small">{d.cfg.enabled ? 'ร้านที่ยังไม่จ่าย ลูกค้าจะสั่งซื้อไม่ได้' : 'ทุกร้านรับออเดอร์ได้ฟรี จนกว่าจะเปิดในแท็บ "ตั้งค่า"'}</span></span></div>
@@ -262,7 +258,7 @@ function Settings({ cfg, setCfg, saved, save, stripe, reload }: { cfg: Cfg; setC
         <label className="field"><span className="label">เลขบัญชี</span><input className="input" inputMode="numeric" value={cfg.bankAccount} onChange={(e) => set('bankAccount', digits(e.target.value))} /></label>
         <label className="field"><span className="label">ชื่อบัญชี</span><input className="input" value={cfg.bankAccountName} onChange={(e) => set('bankAccountName', e.target.value)} /></label>
       </div>
-      {dirty && <button className="btn btn-primary btn-block btn-lg" style={{ position: 'sticky', bottom: 84 }} onClick={() => save()}>บันทึกการตั้งค่า</button>}
+      {dirty && <button className="btn btn-primary btn-block btn-lg" style={{ position: 'sticky', bottom: 16 }} onClick={() => save()}>บันทึกการตั้งค่า</button>}
       <div className="card stack">
         <h3>บัตรเครดิต (Stripe)</h3>
         {stripe.connected

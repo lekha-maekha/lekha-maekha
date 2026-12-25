@@ -1,4 +1,4 @@
-import { HashRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { HashRouter, Link, Route, Routes, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './lib/auth';
 import { Spinner, UiHost } from './components/ui';
 import Login from './pages/Login';
@@ -10,13 +10,15 @@ import Admin from './pages/Admin';
 import { supabase } from './lib/supabase';
 
 function AdminFrame() {
-  const { session } = useAuth();
+  const { session, shop } = useAuth();
   return (
     <>
       <header className="topbar"><div className="topbar-in">
         <img className="logo" src="./icon.svg" alt="" />
         <div className="grow" style={{ minWidth: 0 }}><b>ผู้ดูแลระบบ</b><div className="caption" style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{session?.user.email}</div></div>
-        <button className="btn btn-outline btn-sm" onClick={() => supabase.auth.signOut()}>ออกจากระบบ</button>
+        {shop
+          ? <Link className="btn btn-outline btn-sm" to="/">ไปหลังร้าน</Link>
+          : <button className="btn btn-outline btn-sm" onClick={() => supabase.auth.signOut()}>ออกจากระบบ</button>}
       </div></header>
       <main className="page"><Admin /></main>
     </>
@@ -30,7 +32,8 @@ function SellerApp() {
   const isAdmin = loc.pathname === '/admin';
   // ผู้ดูแลระบบไม่ต้องมีร้าน: หน้า #/admin มีหน้าเข้าสู่ระบบของตัวเอง และไม่พาไปตั้งร้าน
   if (!session) return <Login admin={isAdmin} />;
-  if (!shop && isAdmin) return <AdminFrame />;
+  // หน้าผู้ดูแลแยกจากร้าน ไม่มีเมนูของร้าน (แม้บัญชีนี้มีร้านด้วย)
+  if (isAdmin) return <AdminFrame />;
   if (!shop || setup) return <Setup />;
   return <Shell />;
 }
