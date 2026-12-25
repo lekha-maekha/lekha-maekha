@@ -3,12 +3,14 @@ import { NavLink, Navigate, Route, Routes, Link, useLocation } from 'react-route
 import { useAuth, shopUrl } from '../lib/auth';
 import { callAuthFn, supabase } from '../lib/supabase';
 import { addDays, dayStart } from '../lib/format';
-import type { Order } from '../lib/types';
+import type { MyBilling, Order } from '../lib/types';
 import { Icon, toast } from '../components/ui';
 import Today from './Today';
 import Orders from './Orders';
 import Products from './Products';
 import ShopSettings from './ShopSettings';
+import Billing, { stateText } from './Billing';
+import Admin from './Admin';
 
 export interface OrdersState { orders: Order[]; loaded: boolean; reload: () => Promise<void>; patch: (o: Order) => void; lineOn: boolean }
 
@@ -18,8 +20,10 @@ export default function Shell() {
   const [loaded, setLoaded] = useState(false);
   const [lineOn, setLineOn] = useState(false);
   const [noAlert, setNoAlert] = useState(false);
+  const [bill, setBill] = useState<MyBilling | null>(null);
   const loc = useLocation();
   useEffect(() => {
+    supabase.rpc('my_billing').then(({ data }) => setBill((data as MyBilling) ?? null));
     // re-check on every page change, so the reminder disappears right after the seller registers
     callAuthFn<{ connected: boolean; notify_users?: unknown[] }>('line-connect', { action: 'status' })
       .then((s) => { setLineOn(s.connected); setNoAlert(s.connected && !(s.notify_users?.length)); }).catch(() => {});
@@ -73,6 +77,14 @@ export default function Shell() {
         </div>
       </header>
       <main className="page">
+        {bill && ['unpaid', 'grace', 'blocked', 'soon'].includes(bill.state) && !['/billing', '/admin'].includes(loc.pathname) && (() => {
+          const t = stateText(bill);
+          return (
+            <Link to="/billing" className={`alert ${t.tone}`} style={{ textDecoration: 'none', color: 'inherit' }}>
+              <span>{t.tone === 'bad' ? '⛔' : '💳'}</span><span className="grow"><b>{t.title}</b><br /><span className="small">{t.sub} — แตะเพื่อชำระค่าบริการ</span></span><span aria-hidden>›</span>
+            </Link>
+          );
+        })()}
         {noAlert && loc.pathname !== '/shop' && (
           <Link to="/shop" className="alert warn" style={{ textDecoration: 'none', color: 'inherit' }}>
             <span>🔔</span><span className="grow"><b>ยังไม่มีใครรับแจ้งเตือนออเดอร์ทาง LINE</b><br /><span className="small">ออเดอร์ใหม่และสลิปใหม่จะไม่เด้งเข้า LINE จนกว่าจะเพิ่มคนรับ — แตะเพื่อตั้งค่า (ทำครั้งเดียว)</span></span><span aria-hidden>›</span>
@@ -83,6 +95,8 @@ export default function Shell() {
           <Route path="/orders" element={<Orders st={st} />} />
           <Route path="/products" element={<Products />} />
           <Route path="/shop" element={<ShopSettings />} />
+          <Route path="/billing" element={<Billing />} />
+          <Route path="/admin" element={<Admin />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>

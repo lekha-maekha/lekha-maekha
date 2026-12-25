@@ -20,7 +20,9 @@ export default function Store() {
   useEffect(() => {
     supabase.rpc('get_shop', { p_slug: slug }).then(({ data, error }) => {
       if (error) { toast(errText(error), true); setShop(null); return; }
-      setShop((data as PublicShop) ?? null);
+      const d = data as PublicShop | null;
+      // shop not paid yet = same as closed for customers
+      setShop(d ? { ...d, open: d.open && d.active !== false, active: d.active !== false } : null);
       if (data) document.title = `${(data as PublicShop).name} · สั่งซื้อออนไลน์`;
     });
   }, [slug]);
@@ -49,7 +51,7 @@ export default function Store() {
         </div>
       </header>
       <main className="page stack">
-        {!shop.open && <div className="alert warn" role="status"><span>⏸</span><span>ร้านปิดรับออเดอร์ชั่วคราว ดูสินค้าได้ แต่ยังสั่งไม่ได้</span></div>}
+        {!shop.open && <div className="alert warn" role="status"><span>⏸</span><span>{shop.active === false ? 'ร้านยังไม่เปิดรับออเดอร์ทางเว็บ ดูสินค้าได้ หากต้องการสั่ง ติดต่อร้านโดยตรงนะคะ' : 'ร้านปิดรับออเดอร์ชั่วคราว ดูสินค้าได้ แต่ยังสั่งไม่ได้'}</span></div>}
         {shop.note && <div className="alert info"><span>📢</span><span style={{ whiteSpace: 'pre-line' }}>{shop.note}</span></div>}
         {mine.length > 0 && (
           <details className="card flat">

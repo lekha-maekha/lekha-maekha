@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
 import { errText, supabase } from '../lib/supabase';
 import { digits, phoneOk } from '../lib/format';
@@ -65,6 +66,10 @@ export default function ShopSettings() {
         <div><b>เปิดรับออเดอร์</b><p className="small muted">{f.open ? 'ลูกค้าสั่งซื้อได้ตามปกติ' : 'ปิดอยู่ ลูกค้าดูสินค้าได้แต่สั่งไม่ได้'}</p></div>
         <Switch checked={f.open} label="เปิดรับออเดอร์" onChange={(v) => { set('open', v); save({ open: v }); }} />
       </div>
+
+      <Link to="/billing" className="card card-tap between" style={{ textDecoration: 'none', color: 'inherit' }}>
+        <div><b>💳 ค่าบริการเลขาแม่ค้า</b><p className="small muted">ดูวันหมดอายุ · ต่ออายุ · ประวัติการชำระ</p></div><span aria-hidden>›</span>
+      </Link>
 
       <LineConnect />
       <ShareShop shop={shop} />

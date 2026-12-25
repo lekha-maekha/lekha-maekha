@@ -22,4 +22,8 @@ export interface LineStatus {
   connected: boolean; bot_name?: string; basic_id?: string; picture_url?: string; push_customer?: boolean;
   notify_users?: { id: string; name: string }[]; reg_code?: string | null; hook?: { ours: boolean; active: boolean };
 }
-export interface PublicShop extends Shop { products: Product[]; line_basic_id: string | null }
+export interface PublicShop extends Shop { products: Product[]; line_basic_id: string | null; active?: boolean }
+
+export type BillState = 'off' | 'unpaid' | 'ok' | 'soon' | 'grace' | 'blocked';
+export interface MyBilling { enabled: boolean; until: string | null; grace_until: string | null; state: BillState; months: number | null;
+  promo: Record<string, unknown> | null; auto: boolean; auto_status: string | null; shop_id: string; name: string; created_at: string }
