@@ -29,7 +29,7 @@ export default function Login() {
   return (
     <div className="page stack" style={{ paddingTop: 32 }}>
       <div className="hero stack-sm">
-        <div className="row"><img src="./icon.svg" alt="" width={44} height={44} style={{ borderRadius: 12 }} /><h1 style={{ color: '#fff' }}>เลขาแม่ค้า</h1></div>
+        <div className="row"><img src="./icon.svg" alt="" width={44} height={44} style={{ borderRadius: 12 }} /><h1 style={{ color: 'var(--aqua-ink)' }}>เลขาแม่ค้า</h1></div>
         <p style={{ fontSize: 18, lineHeight: '28px' }}>ผู้ช่วยแม่ค้าออนไลน์ จดออเดอร์ เช็คสลิป สรุปยอดให้ทุกวัน</p>
         <ul className="small" style={{ margin: '8px 0 0', paddingLeft: 20, lineHeight: '26px' }}>
           <li>ได้ลิงก์หน้าร้าน ใส่ในเมนู LINE OA ได้ทันที</li>

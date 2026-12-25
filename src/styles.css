@@ -179,3 +179,55 @@ img { display: block; max-width: 100%; }
 .switch input:checked + span::after { transform: translateX(22px); }
 .switch input:focus-visible + span { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+/* ---------------------------------------------------------------
+   ธีม Aqua เรืองแสง (user asked 25/12/69: สีน้ำเงิน-ส้มเดิมดูแก่)
+   ข้อความบนพื้น aqua ใช้สีเข้ม #053c43 เพื่อให้อ่านง่าย
+   --------------------------------------------------------------- */
+:root, [data-theme="light"] {
+  --aqua: #00d4d8;
+  --aqua-2: #2ef2e0;
+  --aqua-deep: #0a8f99;
+  --aqua-ink: #053c43;
+  --aqua-glow: 0 0 0 1px rgba(0, 212, 216, .25), 0 6px 22px rgba(0, 212, 216, .45);
+  --surface: #f1fbfc;
+  --surface-sunken: #e4f6f7;
+  --line: #d3ecee;
+  --primary: #00bcc4;
+  --primary-hover: #00a5ad;
+  --primary-soft: #e0fbfb;
+  --primary-text: #08757e;
+  --on-primary: #053c43;
+  --secondary: #ff3d8b;
+  --secondary-hover: #e0246f;
+  --secondary-soft: #fff0f6;
+  --secondary-text: #b0124f;
+  --on-secondary: #ffffff;
+  --focus-ring: #08757e;
+  --blue-700: #08757e;
+  --blue-500: #00d4d8;
+}
+body { background: radial-gradient(1200px 500px at 50% -200px, rgba(0, 230, 230, .18), transparent 70%), var(--surface); background-attachment: fixed; }
+
+.btn-primary { background: linear-gradient(135deg, var(--aqua) 0%, var(--aqua-2) 100%); color: var(--aqua-ink); box-shadow: var(--aqua-glow); }
+.btn-primary:hover:not(:disabled) { background: linear-gradient(135deg, #00c3c8 0%, #1ee3d2 100%); box-shadow: 0 0 0 1px rgba(0,212,216,.35), 0 8px 28px rgba(0,212,216,.6); }
+.btn-primary:disabled { box-shadow: none; }
+.btn-secondary { background: linear-gradient(135deg, #ff3d8b, #ff7aa8); box-shadow: 0 6px 20px rgba(255, 61, 139, .35); }
+
+.chip.on { background: linear-gradient(135deg, var(--aqua), var(--aqua-2)); border-color: transparent; color: var(--aqua-ink); box-shadow: 0 4px 14px rgba(0,212,216,.4); }
+.chip.on .n { background: rgba(5, 60, 67, .14); color: var(--aqua-ink); }
+.check.on { border-color: var(--aqua); box-shadow: 0 0 0 3px rgba(0, 212, 216, .18); }
+.check input { accent-color: var(--aqua-deep); }
+
+.topbar { background: rgba(255,255,255,.86); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); box-shadow: 0 1px 0 rgba(0,212,216,.35), 0 6px 24px rgba(0,212,216,.12); }
+.bnav { box-shadow: 0 -1px 0 rgba(0,212,216,.3), 0 -6px 24px rgba(0,212,216,.12); }
+.bnav a.on { color: var(--primary-text); }
+.bnav a.on svg { stroke: var(--aqua-deep); filter: drop-shadow(0 0 6px rgba(0, 212, 216, .8)); }
+
+.kpi.big { background: linear-gradient(135deg, #00c9cf 0%, #2ef2e0 100%); border-color: transparent; color: var(--aqua-ink); box-shadow: var(--aqua-glow); }
+.bars .b i { background: linear-gradient(180deg, var(--aqua-2), var(--aqua)); box-shadow: 0 0 10px rgba(0, 212, 216, .5); }
+.steps i.on { background: var(--aqua); box-shadow: 0 0 8px rgba(0, 212, 216, .7); }
+.hero { background: linear-gradient(135deg, #00b4bd 0%, #00d4d8 55%, #2ef2e0 100%); color: var(--aqua-ink); box-shadow: var(--aqua-glow); }
+.timeline .t.done .dot { background: var(--aqua); border-color: var(--aqua); color: var(--aqua-ink); box-shadow: 0 0 8px rgba(0, 212, 216, .7); }
+.card-tap:hover { border-color: var(--aqua); box-shadow: var(--aqua-glow); }
+.price { text-shadow: 0 0 18px rgba(0, 212, 216, .35); }
