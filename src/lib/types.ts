@@ -15,7 +15,7 @@ export interface Order {
   delivery: 'ship' | 'pickup'; note: string | null; items: OrderItem[]; subtotal: number; ship_fee: number;
   total: number; status: OrderStatus; slip_path: string | null; slip_at: string | null; tracking: string | null;
   paid_at: string | null; shipped_at: string | null; created_at: string;
-  line_user_id: string | null; source: 'web' | 'bill'; confirm_code: string;
+  line_user_id: string | null; source: 'web' | 'bill'; confirm_code: string; purged_at: string | null;
 }
 export interface LineUser { user_id: string; display_name: string | null; picture_url: string | null; last_text: string | null; last_seen_at: string }
 export interface LineStatus {

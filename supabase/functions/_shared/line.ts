@@ -36,7 +36,7 @@ const ACCENT: Record<string, string> = { aqua: '#1a7f88', pink: '#d6336c' };
 interface OrderLike {
   id: string; token: string; no: number; items: { name: string; qty: number; amount: number }[];
   subtotal: number; ship_fee: number; total: number; delivery: string; customer_name: string;
-  phone?: string | null; address?: string | null; tracking?: string | null; status?: string; note?: string | null;
+  has_phone?: boolean; has_address?: boolean; tracking?: string | null; status?: string; note?: string | null;
 }
 const row = (l: string, r: string, opt: { bold?: boolean; color?: string } = {}): Msg => ({
   type: 'box', layout: 'horizontal', contents: [
@@ -71,7 +71,7 @@ function itemsBox(o: OrderLike): Msg[] {
 /** Bill sent to the customer in the shop's chat: items, total, pay button, "send the slip here". */
 export function billFlex(o: OrderLike, shopName: string): Msg {
   const url = orderLink(o.id, o.token);
-  const needInfo = !o.phone || (o.delivery === 'ship' && !o.address);
+  const needInfo = !o.has_phone || (o.delivery === 'ship' && !o.has_address);
   return {
     type: 'flex', altText: `บิลออเดอร์ #${o.no} จาก ${shopName} ยอด ${baht(o.total)}`,
     contents: {

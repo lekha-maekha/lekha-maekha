@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { callFn, errText, supabase } from '../lib/supabase';
+import { pwProblem } from '../lib/password';
 import { Icon } from '../components/ui';
 
 export default function Login({ admin = false }: { admin?: boolean }) {
@@ -15,7 +16,7 @@ export default function Login({ admin = false }: { admin?: boolean }) {
     setErr('');
     const em = email.trim().toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(em)) return setErr('กรอกอีเมลให้ถูกต้อง เช่น somchai@gmail.com');
-    if (pw.length < 6) return setErr('รหัสผ่านต้องมี 6 ตัวขึ้นไป');
+    if (mode === 'signup') { const p = pwProblem(pw, em); if (p) return setErr(p); } else if (!pw) return setErr('กรอกรหัสผ่าน');
     setBusy(true);
     try {
       if (mode === 'signup') await callFn('signup', { email: em, password: pw });
@@ -56,7 +57,7 @@ export default function Login({ admin = false }: { admin?: boolean }) {
             <input className="input" type="email" inputMode="email" autoComplete="email" placeholder="เช่น somchai@gmail.com" value={email} onChange={(e) => setEmail(e.target.value)} />
           </label>
           <label className="field">
-            <span className="label">รหัสผ่าน {mode === 'signup' && <span className="muted">(ตั้งเอง อย่างน้อย 6 ตัว)</span>}</span>
+            <span className="label">รหัสผ่าน {mode === 'signup' && <span className="muted">(ตั้งเอง อย่างน้อย 8 ตัว)</span>}</span>
             <div className="input-group">
               <input className="input" type={show ? 'text' : 'password'} autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} value={pw} onChange={(e) => setPw(e.target.value)} />
               <button type="button" className="addon" style={{ cursor: 'pointer', minWidth: 64 }} onClick={() => setShow(!show)}>{show ? 'ซ่อน' : 'ดู'}</button>

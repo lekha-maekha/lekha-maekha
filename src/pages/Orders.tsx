@@ -72,7 +72,7 @@ function OrderDetail({ o, lineOn, onClose, onChanged }: { o: Order; lineOn: bool
       const out = await withBusy('กำลังบันทึก…', async () => {
         const { data, error } = await supabase.from('orders').update({ status, ...extra }).eq('id', o.id).select().single();
         if (error) throw error;
-        return data as Order;
+        return { ...(data as Order), phone: o.phone, address: o.address }; // เบอร์/ที่อยู่เข้ารหัสอยู่ในฐานข้อมูล ใช้ที่ถอดไว้แล้ว
       });
       onChanged(out);
       toast(done);
@@ -83,6 +83,15 @@ function OrderDetail({ o, lineOn, onClose, onChanged }: { o: Order; lineOn: bool
   async function resendBill() {
     try { await withBusy('กำลังส่งบิลเข้าแชท…', () => callAuthFn('line-notify', { kind: 'bill', order_id: o.id })); toast('ส่งบิลเข้าแชทลูกค้าแล้ว'); }
     catch (e) { toast(errText(e), true); }
+  }
+
+  async function forget() {
+    if (!await ask({ title: 'ลบเบอร์และที่อยู่ลูกค้าคนนี้?', text: 'ใช้เมื่อลูกค้าขอให้ลบข้อมูล เบอร์และที่อยู่จะหายทันที รูปสลิปจะถูกลบภายในคืนนี้ กู้คืนไม่ได้\nชื่อและยอดขายยังอยู่', ok: 'ลบข้อมูล', tone: 'danger' })) return;
+    try {
+      await withBusy('กำลังลบข้อมูล…', async () => { const { error } = await supabase.rpc('forget_customer', { p_id: o.id }); if (error) throw error; });
+      onChanged({ ...o, phone: null, address: null, purged_at: new Date().toISOString() });
+      toast('ลบเบอร์และที่อยู่แล้ว');
+    } catch (e) { toast(errText(e), true); }
   }
 
   const link = orderUrl(o.id, o.token);
@@ -137,13 +146,17 @@ function OrderDetail({ o, lineOn, onClose, onChanged }: { o: Order; lineOn: bool
 
         <div className="card stack-sm">
           <h3>ลูกค้า</h3>
-          <p><b>{o.customer_name}</b>{o.phone ? <> · <a href={`tel:${o.phone}`}>{fmtPhone(o.phone)}</a></> : <span className="muted"> · ยังไม่มีเบอร์ (ลูกค้ากรอกเองในลิงก์บิล)</span>}</p>
+          <p><b>{o.customer_name}</b>{o.phone ? <> · <a href={`tel:${o.phone}`}>{fmtPhone(o.phone)}</a></> : <span className="muted"> · {o.purged_at ? 'ลบเบอร์และที่อยู่แล้ว' : 'ยังไม่มีเบอร์ (ลูกค้ากรอกเองในลิงก์บิล)'}</span>}</p>
           {o.line_user_id && <p className="small" style={{ color: '#06a347', fontWeight: 600 }}>💬 ลูกค้าคุยกับร้านทาง LINE{o.source === 'bill' ? ' · ร้านเปิดบิลให้' : ''}</p>}
           <p className="small">{o.delivery === 'ship' ? '🚚 ส่งพัสดุ' : '🏪 มารับเองที่ร้าน'}</p>
           {o.address && <p className="small" style={{ whiteSpace: 'pre-line' }}>{o.address}</p>}
           {o.note && <p className="small muted">หมายเหตุ: {o.note}</p>}
           {o.tracking && <p className="small">เลขพัสดุ: <b>{o.tracking}</b></p>}
           {o.address && <button className="btn btn-outline btn-sm" onClick={() => copyText(`${o.customer_name} ${fmtPhone(o.phone)}\n${o.address}`, 'คัดลอกชื่อ-ที่อยู่แล้ว')}><Icon name="copy" size={18} />คัดลอกชื่อ-ที่อยู่ (ไว้เขียนหน้ากล่อง)</button>}
+          {(o.status === 'shipped' || o.status === 'cancelled') && !o.purged_at && <>
+            <p className="caption">🔒 เบอร์ ที่อยู่ และสลิป ลบอัตโนมัติเมื่อครบ 90 วันหลัง{o.status === 'shipped' ? 'ส่งของ' : 'ยกเลิก'}</p>
+            <button className="btn btn-ghost btn-sm" style={{ color: 'var(--danger)' }} onClick={forget}>ลูกค้าขอลบข้อมูล? ลบเบอร์และที่อยู่ตอนนี้</button>
+          </>}
         </div>
 
         {lineOn && o.line_user_id && (o.status === 'pending' || o.status === 'slip') && (

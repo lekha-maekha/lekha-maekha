@@ -8,6 +8,9 @@ import Store from './pages/Store';
 import OrderPage from './pages/OrderPage';
 import Admin from './pages/Admin';
 import { supabase } from './lib/supabase';
+import AdminGate from './components/AdminGate';
+import PasswordCard from './components/PasswordCard';
+import { PrivacyText } from './components/Privacy';
 
 function AdminFrame() {
   const { session, shop } = useAuth();
@@ -20,7 +23,7 @@ function AdminFrame() {
           ? <Link className="btn btn-outline btn-sm" to="/">ไปหลังร้าน</Link>
           : <button className="btn btn-outline btn-sm" onClick={() => supabase.auth.signOut()}>ออกจากระบบ</button>}
       </div></header>
-      <main className="page"><Admin /></main>
+      <main className="page stack"><AdminGate><Admin /><PasswordCard /></AdminGate></main>
     </>
   );
 }
@@ -44,6 +47,7 @@ export default function App() {
       <Routes>
         <Route path="/s/:slug" element={<Store />} />
         <Route path="/o/:id/:token" element={<OrderPage />} />
+        <Route path="/privacy" element={<main className="page stack"><h1>การดูแลข้อมูลส่วนตัว</h1><div className="card"><PrivacyText /></div></main>} />
         <Route path="/*" element={<AuthProvider><SellerApp /></AuthProvider>} />
       </Routes>
       <UiHost />

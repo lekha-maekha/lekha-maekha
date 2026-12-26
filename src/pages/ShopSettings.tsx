@@ -7,6 +7,7 @@ import { shrinkImage } from '../lib/image';
 import type { Shop } from '../lib/types';
 import ShareShop, { LineGuide } from '../components/ShareShop';
 import LineConnect from '../components/LineConnect';
+import PasswordCard from '../components/PasswordCard';
 import { Icon, Switch, ask, toast, withBusy } from '../components/ui';
 
 export default function ShopSettings() {
@@ -112,6 +113,8 @@ export default function ShopSettings() {
         <label className={`check ${f.allow_pickup ? 'on' : ''}`}><input type="checkbox" checked={f.allow_pickup} onChange={(e) => set('allow_pickup', e.target.checked)} />ลูกค้ามารับเองที่ร้าน</label>
         <E k="delivery" />
       </div>
+
+      <PasswordCard />
 
       {dirty && (
         <div style={{ position: 'sticky', bottom: 72, zIndex: 10 }}>

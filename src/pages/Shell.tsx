@@ -32,7 +32,7 @@ export default function Shell() {
   const seen = useRef<Set<string> | null>(null);
   const reload = useCallback(async () => {
     const since = addDays(dayStart(), -62).toISOString();
-    const { data } = await supabase.from('orders').select('*').gte('created_at', since).order('created_at', { ascending: false }).limit(2000);
+    const { data } = await supabase.rpc('my_orders', { p_since: since });
     if (data) {
       const list = data as Order[];
       // tell the seller about new orders / new slips that arrived since the last check

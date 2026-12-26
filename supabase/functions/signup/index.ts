@@ -1,6 +1,8 @@
 // สมัครบัญชีแม่ค้า: อีเมล + รหัสผ่าน ใช้ได้ทันที (ไม่ต้องกดยืนยันอีเมล)
 import { adminClient, corsHeaders, json } from '../_shared/common.ts';
 
+import { pwProblem } from '../../../src/lib/password.ts';
+
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const hits = new Map<string, number[]>();
 
@@ -17,7 +19,8 @@ Deno.serve(async (req) => {
     const email = String(body.email ?? '').trim().toLowerCase();
     const password = String(body.password ?? '');
     if (!EMAIL_RE.test(email) || email.length > 120) return json({ error: 'อีเมลไม่ถูกต้อง' }, 400);
-    if (password.length < 6 || password.length > 72) return json({ error: 'รหัสผ่านต้องมี 6 ตัวขึ้นไป' }, 400);
+    const weak = pwProblem(password, email);
+    if (weak) return json({ error: weak }, 400);
 
     const { error } = await adminClient().auth.admin.createUser({ email, password, email_confirm: true });
     if (error) {

@@ -7,6 +7,9 @@ import { adminClient, json } from '../_shared/common.ts';
 import { billFlex, lineApi, reply, sellerJoinFlex, sellerMenuFlex, shopFlex, text } from '../_shared/line.ts';
 import { notifySeller } from '../_shared/notify.ts';
 
+/** ข้อความที่มีเบอร์โทร/รหัสไปรษณีย์ ไม่เก็บลงฐานข้อมูล (อ่านได้ในแชท LINE) */
+const safePreview = (t: string) => (/[0-9๐-๙](?:[\s.-]?[0-9๐-๙]){4}/.test(t) || /(ตำบล|แขวง|อำเภอ|เขต|จังหวัด|ถนน|หมู่|ซอย|ต\.|อ\.|จ\.|ถ\.|ม\.|ซ\.)\s*[ก-๙0-9]/.test(t) ? '[มีเบอร์หรือที่อยู่ ดูในแชท LINE]' : t.slice(0, 120));
+
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return new Response('ok');
   try {
@@ -34,7 +37,7 @@ Deno.serve(async (req) => {
       const msgText = ev.type === 'message' && ev.message?.type === 'text' ? String(ev.message.text ?? '') : '';
       await db.from('line_users').upsert({
         shop_id: shopId, user_id: uid, display_name: name || null, ...(pic ? { picture_url: pic } : {}),
-        last_text: msgText ? msgText.slice(0, 120) : ev.message?.type === 'image' ? '[รูปภาพ]' : null, last_seen_at: new Date().toISOString(),
+        last_text: msgText ? safePreview(msgText) : ev.message?.type === 'image' ? '[รูปภาพ]' : null, last_seen_at: new Date().toISOString(),
       });
       if (ev.type === 'follow' && shopRow.slug) { await reply(l.token, ev.replyToken, [shopFlex(shopName, shopRow.slug)]); continue; }
       if (ev.type !== 'message') continue;

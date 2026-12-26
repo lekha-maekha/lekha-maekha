@@ -5,10 +5,11 @@ import { baht, digits, fmtPhone, phoneOk, thDate } from '../lib/format';
 import { promptPayPayload } from '../lib/promptpay';
 import { blobToBase64, shrinkImage } from '../lib/image';
 import type { OrderItem, OrderStatus } from '../lib/types';
+import { PrivacyLink, RememberMe, keepCust, savedCust } from '../components/Privacy';
 import { Icon, QrImg, Spinner, copyText, qrDataUrl, toast, withBusy } from '../components/ui';
 
 interface PubOrder {
-  id: string; no: number; status: OrderStatus; customer_name: string; phone: string | null; address: string | null;
+  id: string; no: number; status: OrderStatus; customer_name: string; phone: string | null; address: string | null; address_hidden: boolean; purged: boolean;
   source: 'web' | 'bill'; confirm_code: string; in_line: boolean;
   delivery: 'ship' | 'pickup'; note: string | null; items: OrderItem[]; subtotal: number; ship_fee: number; total: number;
   tracking: string | null; has_slip: boolean; created_at: string;
@@ -126,9 +127,11 @@ export default function OrderPage() {
           </div>
         </div>
         <div className="card stack-sm small">
-          <p><b>{o.customer_name}</b>{o.phone ? ` · ${fmtPhone(o.phone)}` : ''}</p>
+          <p><b>{o.customer_name}</b>{o.phone ? ` · ${o.phone.includes('x') ? o.phone : fmtPhone(o.phone)}` : ''}</p>
           <p>{o.delivery === 'ship' ? '🚚 ส่งพัสดุ' : '🏪 มารับเองที่ร้าน'}</p>
           {o.address && <p style={{ whiteSpace: 'pre-line' }}>{o.address}</p>}
+          {o.address_hidden && <p className="muted">🔒 ปิดบังเบอร์และที่อยู่ไว้เพื่อความปลอดภัย ร้านยังเห็นครบ ถ้าต้องแก้ไขติดต่อร้านได้เลย</p>}
+          {o.purged && <p className="muted">🔒 ลบเบอร์โทรและที่อยู่ของออเดอร์นี้ออกจากระบบแล้ว</p>}
           {o.note && <p className="muted">ฝากถึงร้าน: {o.note}</p>}
         </div>
         <div className="row">
@@ -142,10 +145,11 @@ export default function OrderPage() {
 }
 
 function ContactForm({ o, token, onSaved }: { o: PubOrder; token: string; onSaved: () => void }) {
-  const saved = JSON.parse(localStorage.getItem('lekha-cust') || '{}') as { name?: string; phone?: string; address?: string };
-  const [name, setName] = useState(o.customer_name && o.customer_name !== 'ลูกค้า' ? o.customer_name : saved.name ?? '');
-  const [phone, setPhone] = useState(o.phone ?? saved.phone ?? '');
-  const [addr, setAddr] = useState(o.address ?? saved.address ?? '');
+  const [saved] = useState(savedCust);
+  const [keep, setKeep] = useState(Boolean(saved));
+  const [name, setName] = useState(o.customer_name && o.customer_name !== 'ลูกค้า' ? o.customer_name : saved?.name ?? '');
+  const [phone, setPhone] = useState(o.phone ?? saved?.phone ?? '');
+  const [addr, setAddr] = useState(o.address ?? saved?.address ?? '');
   const [tried, setTried] = useState(false);
   const errs = { name: !name.trim(), phone: !phoneOk(phone), addr: o.delivery === 'ship' && addr.trim().length < 10 };
   async function save() {
@@ -156,7 +160,7 @@ function ContactForm({ o, token, onSaved }: { o: PubOrder; token: string; onSave
         const { error } = await supabase.rpc('update_order_contact', { p_id: o.id, p_token: token, p_name: name.trim(), p_phone: digits(phone), p_address: addr.trim() || null });
         if (error) throw error;
       });
-      localStorage.setItem('lekha-cust', JSON.stringify({ name: name.trim(), phone: digits(phone), address: addr.trim() }));
+      keepCust(keep, { name: name.trim(), phone: digits(phone), address: addr.trim() || saved?.address || '' });
       toast('บันทึกแล้ว สแกน QR จ่ายเงินได้เลย');
       onSaved();
     } catch (e) { toast(errText(e), true); }
@@ -167,7 +171,9 @@ function ContactForm({ o, token, onSaved }: { o: PubOrder; token: string; onSave
       <label className="field"><span className="label">ชื่อผู้รับ</span><input className={`input ${tried && errs.name ? 'bad' : ''}`} autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} />{tried && errs.name && <div className="err">กรอกชื่อ</div>}</label>
       <label className="field"><span className="label">เบอร์โทร</span><input className={`input ${tried && errs.phone ? 'bad' : ''}`} type="tel" inputMode="numeric" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />{tried && errs.phone && <div className="err">เบอร์โทรต้องเป็นตัวเลข 9–10 หลัก</div>}</label>
       {o.delivery === 'ship' && <label className="field"><span className="label">ที่อยู่จัดส่ง</span><textarea className={`textarea ${tried && errs.addr ? 'bad' : ''}`} autoComplete="street-address" placeholder="บ้านเลขที่ ซอย ถนน ตำบล อำเภอ จังหวัด รหัสไปรษณีย์" value={addr} onChange={(e) => setAddr(e.target.value)} />{tried && errs.addr && <div className="err">กรอกที่อยู่ให้ครบ</div>}</label>}
+      <RememberMe on={keep} set={setKeep} />
       <button className="btn btn-primary btn-block btn-lg" onClick={save}>บันทึก แล้วไปจ่ายเงิน ›</button>
+      <PrivacyLink pre="ใช้ข้อมูลเพื่อส่งของและติดต่อเรื่องออเดอร์" shopName={o.shop.name} shopPhone={o.shop.phone} />
     </div>
   );
 }

@@ -3,10 +3,10 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { callFn, errText, supabase } from '../lib/supabase';
 import { baht, digits, fmtPhone, phoneOk } from '../lib/format';
 import type { PublicShop } from '../lib/types';
+import { PrivacyLink, RememberMe, keepCust, savedCust, type Cust } from '../components/Privacy';
 import { Icon, Sheet, Spinner, toast, withBusy } from '../components/ui';
 
 type Cart = Record<string, number>;
-interface Cust { name: string; phone: string; address: string }
 export interface SavedOrder { id: string; token: string; no: number; total: number; at: string }
 
 export default function Store() {
@@ -114,8 +114,9 @@ function Checkout({ shop, lines, subtotal, onClose, onDone, setQty }: {
   shop: PublicShop; lines: { p: PublicShop['products'][number]; qty: number }[]; subtotal: number;
   onClose: () => void; onDone: (o: SavedOrder) => void; setQty: (id: string, q: number, max: number | null) => void;
 }) {
-  const saved: Cust = JSON.parse(localStorage.getItem('lekha-cust') || '{"name":"","phone":"","address":""}');
-  const [c, setC] = useState<Cust>(saved);
+  const [saved] = useState(savedCust);
+  const [c, setC] = useState<Cust>(saved ?? { name: '', phone: '', address: '' });
+  const [keep, setKeep] = useState(Boolean(saved));
   const [delivery, setDelivery] = useState<'ship' | 'pickup'>(shop.allow_ship ? 'ship' : 'pickup');
   const [note, setNote] = useState('');
   const [tried, setTried] = useState(false);
@@ -137,7 +138,7 @@ function Checkout({ shop, lines, subtotal, onClose, onDone, setQty }: {
         return data as { id: string; token: string; no: number; total: number };
       });
       callFn('line-notify', { kind: 'new', id: out.id, token: out.token }).catch(() => {});
-      localStorage.setItem('lekha-cust', JSON.stringify({ name: c.name.trim(), phone: digits(c.phone), address: c.address.trim() }));
+      keepCust(keep, { name: c.name.trim(), phone: digits(c.phone), address: c.address.trim() });
       onDone({ ...out, at: new Date().toISOString() });
     } catch (e) { toast(errText(e), true); } finally { setBusy(false); }
   }
@@ -168,6 +169,7 @@ function Checkout({ shop, lines, subtotal, onClose, onDone, setQty }: {
         {delivery === 'ship' && (
           <label className="field"><span className="label">ที่อยู่จัดส่ง</span><textarea className={`textarea ${tried && errs.address ? 'bad' : ''}`} autoComplete="street-address" placeholder="บ้านเลขที่ ซอย ถนน ตำบล อำเภอ จังหวัด รหัสไปรษณีย์" value={c.address} onChange={(e) => setC({ ...c, address: e.target.value })} />{tried && errs.address && <div className="err">กรอกที่อยู่ให้ครบ</div>}</label>
         )}
+        <RememberMe on={keep} set={setKeep} />
         <label className="field"><span className="label">ฝากถึงร้าน (ไม่บังคับ)</span><input className="input" maxLength={300} placeholder="เช่น ไม่เผ็ด / ห่อของขวัญ" value={note} onChange={(e) => setNote(e.target.value)} /></label>
         <div className="card list" style={{ padding: '4px 16px' }}>
           <div className="li"><span className="grow muted">ค่าสินค้า</span><span>{baht(subtotal)}</span></div>
@@ -176,6 +178,7 @@ function Checkout({ shop, lines, subtotal, onClose, onDone, setQty }: {
         </div>
         <button className="btn btn-primary btn-block btn-lg" disabled={busy || lines.length === 0} onClick={place}>{busy ? <><span className="spin" />กำลังส่งออเดอร์…</> : 'ยืนยันสั่งซื้อ · ไปหน้าจ่ายเงิน'}</button>
         <p className="caption center">ขั้นต่อไป: สแกน QR จ่ายเงิน แล้วแนบสลิป</p>
+        <PrivacyLink pre="ใช้ข้อมูลเพื่อส่งของและติดต่อเรื่องออเดอร์" shopName={shop.name} shopPhone={shop.phone} />
       </div>
     </Sheet>
   );

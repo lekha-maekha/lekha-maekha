@@ -53,7 +53,7 @@ Deno.serve(async (req) => {
         .eq('shop_id', shop.id).order('created_at', { ascending: false }).limit(30) : { data: [] };
       const plans = { ...cfg.plans, '1': cfg.plans['1'] > 0 || (st?.active && st.promo.kind === 'price') ? planPrice(cfg, '1', st) : 0 };
       const fees = { '1': planFee(cfg, '1', plans['1']), '6': 0, '12': 0 };
-      const { data: adm } = await uc.rpc('is_platform_admin');
+      const { data: gate } = await uc.rpc('admin_gate');
       return json({
         cfg: { enabled: cfg.enabled, plans, normalPlans: cfg.plans, promptpay: cfg.promptpay, promptpayName: cfg.promptpayName,
                bankName: cfg.bankName, bankAccount: cfg.bankAccount, bankAccountName: cfg.bankAccountName, graceDays: cfg.graceDays,
@@ -61,7 +61,7 @@ Deno.serve(async (req) => {
         card: Boolean(await stripeKey()),
         promo: st ? { name: st.promo.name, kind: st.promo.kind, price: st.promo.price, months: st.promo.months, days: st.promo.days,
                       started: st.started, active: st.active, until: st.promo.until ?? null, normal: cfg.plans['1'] } : null,
-        me: await myBilling(), payments: pays ?? [], admin: Boolean(adm),
+        me: await myBilling(), payments: pays ?? [], admin: Boolean(gate?.admin),
       });
     }
 
@@ -176,7 +176,7 @@ Deno.serve(async (req) => {
 
     // ------------------------------------------------------------ admin
     const { data: isAdmin } = await uc.rpc('is_platform_admin');
-    if (!isAdmin) return json({ error: 'เฉพาะผู้ดูแลระบบเท่านั้น' }, 403);
+    if (!isAdmin) return json({ error: 'เฉพาะผู้ดูแลระบบที่ยืนยันรหัส 6 หลักแล้ว' }, 403);
 
     if (action === 'admin_get') {
       const [{ data: shops, error: se }, { data: pays }, { data: info }] = await Promise.all([
